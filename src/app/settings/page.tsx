@@ -1,0 +1,190 @@
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { Provider, ThemeName } from "@/lib/types";
+import { actions, useStore } from "@/lib/store";
+import { getSupabase } from "@/lib/supabase";
+import { CITIES } from "@/data/cinemas";
+
+const THEMES: { id: ThemeName; name: string; desc: string }[] = [
+  { id: "cinema", name: "影廳", desc: "深黑配金色，像關燈後的戲院（預設）" },
+  { id: "daylight", name: "白晝", desc: "明亮乾淨，白天閱讀舒服" },
+  { id: "retro", name: "復古膠卷", desc: "米黃紙感與暖棕，老電影院風情" },
+  { id: "neon", name: "霓虹", desc: "深藍紫配霓虹光，賽博龐克夜景" },
+];
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-4 rounded-[var(--radius)] border border-line bg-surface p-5">
+      <h2 className="font-display text-xl font-bold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+export default function SettingsPage() {
+  const router = useRouter();
+  const { state, ready, update, reset, session, cloud } = useStore();
+  const [providers, setProviders] = useState<Provider[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/providers")
+      .then((r) => r.json())
+      .then((d) => !cancelled && setProviders(d.providers))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (!ready) return <p className="py-20 text-center text-muted">載入中…</p>;
+
+  const togglePlatform = (id: number) =>
+    update(actions.platforms(state.platforms.includes(id) ? state.platforms.filter((x) => x !== id) : [...state.platforms, id]));
+
+  function exportData() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `cinemate-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  function clearAll() {
+    if (!confirm("確定要刪除所有口味、片單與設定嗎？此動作無法復原。")) return;
+    reset();
+    router.push("/onboarding");
+  }
+
+  const stats = [
+    ["喜歡", state.likes.length],
+    ["評分", Object.keys(state.ratings).length],
+    ["想看", state.watchlist.length],
+    ["不感興趣", state.notInterested.length],
+  ] as const;
+
+  return (
+    <div className="space-y-6">
+      <h1 className="font-display text-3xl font-bold">設定</h1>
+
+      <Section title="帳號">
+        {!cloud ? (
+          <p className="text-sm text-muted">訪客模式：資料只存在這台裝置的瀏覽器。設定雲端資料庫後即可登入、跨裝置同步。</p>
+        ) : session ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm">
+              已登入：<span className="font-bold">{session.user.email}</span>，資料會自動同步到雲端。
+            </p>
+            <button onClick={() => getSupabase()?.auth.signOut()} className="rounded-full border border-line px-4 py-1.5 text-sm">
+              登出
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm text-muted">目前未登入，資料只存在這台裝置。</p>
+            <Link href="/login" className="rounded-full bg-accent px-4 py-1.5 text-sm font-bold text-accent-fg">
+              登入／註冊
+            </Link>
+          </div>
+        )}
+      </Section>
+
+      <Section title="外觀主題">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" role="radiogroup" aria-label="外觀主題">
+          {THEMES.map((t) => {
+            const on = state.theme === t.id;
+            return (
+              <button
+                key={t.id}
+                role="radio"
+                aria-checked={on}
+                onClick={() => update(actions.theme(t.id))}
+                data-theme={t.id}
+                className={`rounded-[var(--radius)] border-2 bg-bg p-4 text-left text-fg transition ${on ? "border-accent" : "border-line"}`}
+              >
+                <div className="mb-3 flex gap-1.5" aria-hidden>
+                  <span className="h-6 w-6 rounded-full bg-surface ring-1 ring-line" />
+                  <span className="h-6 w-6 rounded-full bg-accent" />
+                  <span className="h-6 w-6 rounded-full bg-surface-2 ring-1 ring-line" />
+                </div>
+                <span className="font-display neon-text font-bold">
+                  {t.name} {on && "✓"}
+                </span>
+                <span className="mt-1 block text-xs text-muted">{t.desc}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Section>
+
+      <Section title="我的串流平台">
+        <p className="text-sm text-muted">推薦只會出現你有訂閱的平台上的片；都不選則不限平台。</p>
+        <div className="flex flex-wrap gap-2">
+          {providers.map((p) => {
+            const on = state.platforms.includes(p.id);
+            return (
+              <button
+                key={p.id}
+                onClick={() => togglePlatform(p.id)}
+                aria-pressed={on}
+                className={`rounded-full border px-4 py-1.5 text-sm ${on ? "border-accent bg-accent text-accent-fg" : "border-line"}`}
+              >
+                {on ? "✓ " : ""}
+                {p.name}
+              </button>
+            );
+          })}
+          {providers.length === 0 && <span className="text-sm text-muted">載入平台清單…</span>}
+        </div>
+      </Section>
+
+      <Section title="所在縣市">
+        <p className="text-sm text-muted">院線雷達會用來幫你找附近影城。</p>
+        <select
+          value={state.city ?? ""}
+          onChange={(e) => update(actions.city(e.target.value || null))}
+          aria-label="所在縣市"
+          className="rounded-[var(--radius)] border border-line bg-surface-2 px-3 py-2 text-sm"
+        >
+          <option value="">未設定</option>
+          {CITIES.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+      </Section>
+
+      <Section title="口味資料">
+        <dl className="grid grid-cols-4 gap-3 text-center">
+          {stats.map(([k, v]) => (
+            <div key={k} className="rounded-[var(--radius)] bg-surface-2 p-3">
+              <dd className="font-display text-2xl font-bold text-accent">{v}</dd>
+              <dt className="text-xs text-muted">{k}</dt>
+            </div>
+          ))}
+        </dl>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => {
+              update((s) => ({ ...s, onboarded: false }));
+              router.push("/onboarding");
+            }}
+            className="rounded-full border border-line px-4 py-1.5 text-sm"
+          >
+            重新建立口味
+          </button>
+          <button onClick={exportData} className="rounded-full border border-line px-4 py-1.5 text-sm">
+            匯出我的資料（JSON）
+          </button>
+          <button onClick={clearAll} className="rounded-full border border-red-500/60 px-4 py-1.5 text-sm text-red-500">
+            刪除所有資料
+          </button>
+        </div>
+      </Section>
+    </div>
+  );
+}

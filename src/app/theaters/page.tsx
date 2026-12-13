@@ -1,0 +1,125 @@
+"use client";
+import { useEffect, useState } from "react";
+import type { Recommendation } from "@/lib/types";
+import { actions, useStore } from "@/lib/store";
+import { CINEMA_CHAINS, CITIES, mapsSearchUrl, nearbyCinemasUrl } from "@/data/cinemas";
+import { RecCard } from "@/components/RecCard";
+
+export default function TheatersPage() {
+  const { state, ready, profile, update } = useStore();
+  const [items, setItems] = useState<Recommendation[] | null>(null);
+  const [demo, setDemo] = useState(false);
+  const [geo, setGeo] = useState<"idle" | "busy" | "denied">("idle");
+
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    fetch("/api/radar", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ kind: "now", profile }),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (cancelled) return;
+        setItems(d.items);
+        setDemo(d.demo);
+      })
+      .catch(() => !cancelled && setItems([]));
+    return () => {
+      cancelled = true;
+    };
+    // 只在進入頁面時排序一次，回饋不重新排序
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+
+  function findNearby() {
+    if (!navigator.geolocation) return setGeo("denied");
+    setGeo("busy");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setGeo("idle");
+        window.open(nearbyCinemasUrl(pos.coords.latitude, pos.coords.longitude), "_blank", "noopener");
+      },
+      () => setGeo("denied"),
+      { timeout: 10000 },
+    );
+  }
+
+  const city = state.city;
+  const cityLabel = city ?? "台灣";
+
+  return (
+    <div className="space-y-10">
+      <section>
+        <h1 className="font-display text-3xl font-bold">院線雷達</h1>
+        <p className="mt-1 text-muted">現在台灣戲院上映中的片，依你的口味排序；場次與訂票請到影城官網。</p>
+        {demo && <p className="mt-2 text-xs text-muted">示範模式：上映清單為示範資料。</p>}
+      </section>
+
+      <section className="space-y-4 rounded-[var(--radius)] border border-line bg-surface p-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="font-display text-xl font-bold">找影城</h2>
+          <select
+            value={city ?? ""}
+            onChange={(e) => update(actions.city(e.target.value || null))}
+            aria-label="選擇縣市"
+            className="rounded-[var(--radius)] border border-line bg-surface-2 px-3 py-1.5 text-sm"
+          >
+            <option value="">選擇縣市</option>
+            {CITIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          <button onClick={findNearby} disabled={geo === "busy"} className="rounded-full border border-accent px-4 py-1.5 text-sm text-accent">
+            {geo === "busy" ? "定位中…" : "📍 找我附近的電影院"}
+          </button>
+          {geo === "denied" && <span className="text-xs text-muted">無法取得位置，請改選縣市。</span>}
+        </div>
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {CINEMA_CHAINS.map((c) => (
+            <li key={c.id} className="flex flex-col gap-2 rounded-[var(--radius)] border border-line bg-surface-2 p-3">
+              <span className="font-bold">{c.name}</span>
+              <div className="flex flex-wrap gap-2 text-xs">
+                <a href={c.url} target="_blank" rel="noopener noreferrer" className="rounded-full bg-accent px-3 py-1 font-bold text-accent-fg">
+                  官網查場次 ↗
+                </a>
+                <a href={mapsSearchUrl(`${city ?? ""} ${c.name}`.trim())} target="_blank" rel="noopener noreferrer" className="rounded-full border border-line px-3 py-1">
+                  {cityLabel}分店地圖 ↗
+                </a>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-muted">分店資訊以各影城官網為準。</p>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="font-display text-xl font-bold">上映中，最合你口味</h2>
+        {!items && <p className="py-10 text-center text-muted">載入上映清單…</p>}
+        {items && items.length === 0 && <p className="py-10 text-center text-muted">目前沒有上映資料。</p>}
+        <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
+          {items?.map((rec) => (
+            <RecCard
+              key={rec.movie.id}
+              rec={rec}
+              onDismiss={(id) => setItems((l) => l?.filter((r) => r.movie.id !== id) ?? null)}
+              extra={
+                <a
+                  href={mapsSearchUrl(`${city ?? ""} 電影院 ${rec.movie.title}`.trim())}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-accent underline-offset-2 hover:underline"
+                >
+                  🎬 找{cityLabel}哪裡在演 ↗
+                </a>
+              }
+            />
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

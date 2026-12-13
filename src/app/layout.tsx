@@ -2,7 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Noto_Sans_TC, Noto_Serif_TC } from "next/font/google";
 import "./globals.css";
 import { StoreProvider } from "@/lib/store";
-import { Nav } from "@/components/Nav";
+import { Suspense } from "react";
+import { Nav, NavFallback } from "@/components/Nav";
 import { isDemoMode } from "@/lib/tmdb";
 
 const sans = Noto_Sans_TC({ variable: "--font-noto-sans", weight: ["400", "500", "700"], subsets: ["latin"] });
@@ -28,7 +29,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body className="antialiased">
         <StoreProvider>
-          <Nav />
+          <Suspense fallback={<NavFallback />}>
+            <Nav />
+          </Suspense>
           {demo && (
             <div className="border-b border-line bg-surface-2 px-4 py-2 text-center text-xs text-muted">
               示範模式：尚未設定 TMDB 金鑰，目前使用內建示範資料，評分、平台與上映狀態僅供展示。

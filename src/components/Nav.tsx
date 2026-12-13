@@ -13,8 +13,17 @@ const LINKS = [
 
 export function Nav() {
   const path = usePathname();
-  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   if (path.startsWith("/onboarding")) return null;
+  return <NavView path={path} />;
+}
+
+/** 動態路由預先渲染時的替代導覽列（尚無網址資訊，不標示目前頁面） */
+export function NavFallback() {
+  return <NavView path={null} />;
+}
+
+function NavView({ path }: { path: string | null }) {
+  const active = (href: string) => path !== null && (href === "/" ? path === "/" : path.startsWith(href));
 
   return (
     <>
