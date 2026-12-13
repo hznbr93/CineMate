@@ -6,7 +6,6 @@ import { actions, useStore } from "@/lib/store";
 import { RecCard } from "@/components/RecCard";
 
 const COUNTRIES = ["US", "JP", "KR", "GB"] as const;
-const FLAGS: Record<string, string> = { US: "🇺🇸", JP: "🇯🇵", KR: "🇰🇷", GB: "🇬🇧" };
 
 export default function OverseasPage() {
   const { state, ready, profile, update } = useStore();
@@ -52,28 +51,31 @@ export default function OverseasPage() {
         </button>
         {COUNTRIES.map((c) => (
           <button key={c} role="tab" aria-selected={country === c} onClick={() => setCountry(c)} className={chip(country === c)}>
-            {FLAGS[c]} {COUNTRY_NAMES[c]}
+            {COUNTRY_NAMES[c]}
           </button>
         ))}
       </div>
 
       {!items && <p className="py-10 text-center text-muted">正在搜尋海外好片…</p>}
-      {shown && shown.length === 0 && <p className="py-10 text-center text-muted">這個國家目前沒有符合的片。</p>}
+      {shown && shown.length === 0 && <p className="py-10 text-center text-muted">這個國家近一年的好片都已經在台灣上映或上架串流了，可以到「院線」或「今晚」找找看。</p>}
 
       <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
-        {shown?.map((rec) => {
+        {shown?.map((rec, i) => {
           const fr = rec.movie.foreignRelease;
           const on = state.notify.includes(rec.movie.id);
           return (
             <RecCard
               key={rec.movie.id}
               rec={rec}
+              priority={i < 5}
               onDismiss={(id) => setItems((l) => l?.filter((r) => r.movie.id !== id) ?? null)}
               extra={
                 <div className="space-y-2">
                   {fr && (
                     <p className="text-xs text-muted">
-                      {FLAGS[fr.country]} {COUNTRY_NAMES[fr.country] ?? fr.country}上映：{fr.date || "日期未定"}・台灣尚未上映
+                      {COUNTRY_NAMES[fr.country] ?? fr.country}上映：{fr.date || "日期未定"}
+                      <br />
+                      {fr.twDate ? `台灣預計 ${fr.twDate} 上映` : "台灣尚未上映"}
                     </p>
                   )}
                   <button

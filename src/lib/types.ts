@@ -26,7 +26,7 @@ export interface Movie {
   providers?: Provider[];
   trailerKey?: string | null;
   /** 國外上映資訊（海外好片雷達用） */
-  foreignRelease?: { country: string; date: string } | null;
+  foreignRelease?: { country: string; date: string; twDate?: string | null } | null;
 }
 
 export interface Recommendation {

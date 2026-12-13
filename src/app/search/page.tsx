@@ -106,8 +106,8 @@ export default function SearchPage() {
           {recs && recs.length === 0 && <p className="py-10 text-center text-muted">沒有符合的片，換個說法試試看。</p>}
           {recs && recs.length > 0 && (
             <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
-              {recs.map((r) => (
-                <RecCard key={r.movie.id} rec={r} onDismiss={(id) => setRecs((l) => l?.filter((x) => x.movie.id !== id) ?? null)} />
+              {recs.map((r, i) => (
+                <RecCard key={r.movie.id} rec={r} priority={i < 5} onDismiss={(id) => setRecs((l) => l?.filter((x) => x.movie.id !== id) ?? null)} />
               ))}
             </div>
           )}
@@ -154,8 +154,8 @@ export default function SearchPage() {
             <>
               <p className="text-sm text-muted">找到 {results.length} 部</p>
               <TileGrid>
-                {results.map((m) => (
-                  <MovieTile key={m.id} movie={m} />
+                {results.map((m, i) => (
+                  <MovieTile key={m.id} movie={m} priority={i < 2} />
                 ))}
               </TileGrid>
             </>

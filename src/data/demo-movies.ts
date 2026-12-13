@@ -8,9 +8,9 @@ import type { Movie, Provider } from "@/lib/types";
 export const DEMO_PROVIDERS: Provider[] = [
   { id: 8, name: "Netflix" },
   { id: 337, name: "Disney+" },
-  { id: 119, name: "Amazon Prime Video" },
+  { id: 119, name: "Prime Video" },
   { id: 350, name: "Apple TV+" },
-  { id: 1899, name: "Max" },
+  { id: 1899, name: "HBO Max" },
   { id: 159, name: "CATCHPLAY+" },
 ];
 

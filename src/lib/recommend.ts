@@ -85,23 +85,29 @@ export function buildTaste(known: Movie[], profile: TasteProfile): { vec: Vec; w
 }
 
 function reasonFor(m: Movie, known: Movie[], weights: Map<number, number>, intent: SearchIntent | null): string {
-  const liked = known.filter((k) => (weights.get(k.id) ?? 0) > 0);
   const fv = features(m);
-  let best: Movie | null = null;
-  let bestSim = 0;
-  for (const k of liked) {
-    const s = cosine(fv, features(k));
-    if (s > bestSim) { bestSim = s; best = k; }
-  }
+  // 喜歡的片依相似度排序，逐一找出最具體的共同點（導演 > 演員 > 類型）
+  const ranked = known
+    .filter((k) => (weights.get(k.id) ?? 0) > 0)
+    .map((k) => ({ k, sim: cosine(fv, features(k)) }))
+    .filter((x) => x.sim > 0.05)
+    .sort((a, b) => b.sim - a.sim);
   const prefix = intent?.summary ? `符合「${intent.summary}」，` : "";
-  if (best && bestSim > 0.15) {
-    const director = m.directors?.find((d) => best!.directors?.includes(d));
-    if (director) return `${prefix}因為你喜歡《${best.title}》，這部同樣出自 ${director} 之手`;
-    const actor = m.cast?.find((c) => best!.cast?.slice(0, 3).includes(c));
-    if (actor) return `${prefix}你喜歡的《${best.title}》主演 ${actor} 也在這部`;
-    const shared = genreNames(m.genres.filter((g) => best!.genres.includes(g)), 2);
-    if (shared.length) return `${prefix}和你喜歡的《${best.title}》一樣是${shared.join("、")}片`;
+
+  for (const { k } of ranked) {
+    const director = m.directors?.find((d) => k.directors?.includes(d));
+    if (director) return `${prefix}因為你喜歡《${k.title}》，這部同樣出自 ${director} 之手`;
   }
+  for (const { k } of ranked) {
+    const actor = m.cast?.slice(0, 5).find((c) => k.cast?.slice(0, 5).includes(c));
+    if (actor) return `${prefix}你喜歡的《${k.title}》主演 ${actor} 也在這部`;
+  }
+  for (const { k } of ranked.slice(0, 3)) {
+    const shared = genreNames(m.genres.filter((g) => k.genres.includes(g)), 2);
+    if (shared.length) return `${prefix}和你喜歡的《${k.title}》一樣是${shared.join("、")}片`;
+  }
+  if (ranked[0] && ranked[0].sim > 0.15) return `${prefix}風格和你喜歡的《${ranked[0].k.title}》相近`;
+
   const g = genreNames(m.genres, 2).join("、") || "電影";
   if (freshness(m) >= 1) return `${prefix}近期的熱門${g}片，評分 ${m.rating.toFixed(1)}`;
   return `${prefix}評分 ${m.rating.toFixed(1)} 的高口碑${g}片`;
@@ -118,7 +124,7 @@ export function recommend({ pool, known, profile, intent = null, count = 5, batc
     .map((m) => {
       const content = vec.size ? cosine(vec, features(m)) : 0;
       const kwBoost = intent?.keywords.some((k) => m.keywords?.some((mk) => mk.includes(k)) || m.overview.includes(k)) ? 0.15 : 0;
-      const score = 0.6 * content + 0.3 * quality(m) + 0.1 * freshness(m) + kwBoost;
+      const score = 0.65 * content + 0.3 * quality(m) + 0.05 * freshness(m) + kwBoost;
       return { m, score, content };
     })
     .sort((a, b) => b.score - a.score);
@@ -138,22 +144,31 @@ export function recommend({ pool, known, profile, intent = null, count = 5, batc
     picked.push(rest.splice(bestIdx, 1)[0]);
   }
 
+  const topContent = Math.max(0.0001, ...scored.slice(0, 50).map((x) => x.content));
   return picked.slice(count * batch, count * (batch + 1)).map(({ m, content }) => ({
     movie: m,
-    match: Math.max(55, Math.min(98, Math.round(62 + content * 40 + quality(m) * 8))),
+    match: matchScore(content / topContent, quality(m), vec.size > 0),
     reason: reasonFor(m, known, weights, intent),
   }));
+}
+
+/** 0–100 的喜好分數：相對口味相似度為主、口碑為輔 */
+function matchScore(relContent: number, q: number, hasTaste: boolean): number {
+  const raw = hasTaste ? 60 + relContent * 30 + q * 8 : 65 + q * 25;
+  return Math.max(50, Math.min(98, Math.round(raw)));
 }
 
 /** 依口味排序一份既有清單（院線、海外好片） */
 export function rankList(list: Movie[], known: Movie[], profile: TasteProfile): Recommendation[] {
   const { vec, weights } = buildTaste(known, profile);
+  const contents = list.map((m) => (vec.size ? cosine(vec, features(m)) : 0));
+  const topContent = Math.max(0.0001, ...contents);
   return list
-    .map((m) => {
-      const content = vec.size ? cosine(vec, features(m)) : 0;
+    .map((m, i) => {
+      const content = contents[i];
       return {
         movie: m,
-        match: Math.max(50, Math.min(98, Math.round(60 + content * 40 + quality(m) * 8))),
+        match: matchScore(content / topContent, quality(m), vec.size > 0),
         reason: reasonFor(m, known, weights, null),
         s: 0.7 * content + 0.3 * quality(m),
       };

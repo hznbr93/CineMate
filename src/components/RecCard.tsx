@@ -7,7 +7,7 @@ import { Poster } from "./Poster";
 import { MovieMeta, ProviderChips } from "./MovieMeta";
 import { Stars } from "./Stars";
 
-export function RecCard({ rec, onDismiss, extra }: { rec: Recommendation; onDismiss?: (id: number) => void; extra?: React.ReactNode }) {
+export function RecCard({ rec, onDismiss, extra, priority = false }: { rec: Recommendation; onDismiss?: (id: number) => void; extra?: React.ReactNode; priority?: boolean }) {
   const { state, update } = useStore();
   const [rating, setRating] = useState(false);
   const m = rec.movie;
@@ -21,7 +21,7 @@ export function RecCard({ rec, onDismiss, extra }: { rec: Recommendation; onDism
   return (
     <article className="flex gap-4 rounded-[var(--radius)] border border-line bg-surface p-3 md:flex-col md:p-4">
       <Link href={`/movie/${m.id}`} className="w-28 shrink-0 md:w-full">
-        <Poster movie={m} />
+        <Poster movie={m} priority={priority} />
       </Link>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex items-start justify-between gap-2">

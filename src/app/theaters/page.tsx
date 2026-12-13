@@ -101,10 +101,11 @@ export default function TheatersPage() {
         {!items && <p className="py-10 text-center text-muted">載入上映清單…</p>}
         {items && items.length === 0 && <p className="py-10 text-center text-muted">目前沒有上映資料。</p>}
         <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
-          {items?.map((rec) => (
+          {items?.map((rec, i) => (
             <RecCard
               key={rec.movie.id}
               rec={rec}
+              priority={i < 5}
               onDismiss={(id) => setItems((l) => l?.filter((r) => r.movie.id !== id) ?? null)}
               extra={
                 <a

@@ -74,12 +74,14 @@ export default function ListsPage() {
             去看今晚推薦 →
           </Link>
         </div>
-      ) : list.length < ids.length && list.length === 0 ? (
+      ) : list.length === 0 ? (
         <p className="py-10 text-center text-muted">載入片單…</p>
       ) : (
+        <>
+        {list.length < ids.length && <p className="text-sm text-muted" role="status">還有 {ids.length - list.length} 部載入中…</p>}
         <TileGrid>
-          {list.map((m) => (
-            <MovieTile key={m.id} movie={m}>
+          {list.map((m, i) => (
+            <MovieTile key={m.id} movie={m} priority={i < 2}>
               {tab === "seen" && (
                 <p className="text-xs text-accent">{state.ratings[m.id] ? "★".repeat(state.ratings[m.id]) : "看過（未評分）"}</p>
               )}
@@ -117,6 +119,7 @@ export default function ListsPage() {
             </MovieTile>
           ))}
         </TileGrid>
+        </>
       )}
     </div>
   );

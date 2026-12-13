@@ -40,7 +40,7 @@ export function MoodSearch({ active, onIntent }: { active: SearchIntent | null; 
           id="mood"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="用一句話描述想看的片，例如：想看輕鬆的、兩小時內"
+          placeholder="說說想看什麼，例如：輕鬆的、兩小時內"
           className="min-w-0 flex-1 rounded-full border border-line bg-bg px-4 py-2.5 text-sm outline-none focus:border-accent"
         />
         <button disabled={busy} className="shrink-0 rounded-full bg-accent px-5 text-sm font-bold text-accent-fg disabled:opacity-60">

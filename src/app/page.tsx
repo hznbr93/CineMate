@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Recommendation, SearchIntent } from "@/lib/types";
 import { useStore } from "@/lib/store";
@@ -21,36 +21,35 @@ export default function Home() {
     if (ready && !state.onboarded) router.replace("/onboarding");
   }, [ready, state.onboarded, router]);
 
-  const load = useCallback(
-    async (b: number, i: SearchIntent | null) => {
-      const res = await fetch("/api/recommend", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ profile, intent: i, batch: b }),
-      });
-      return (await res.json()).items as Recommendation[];
-    },
-    // 只在換批次或情境時重新推薦；回饋造成的 profile 變動不立即重抓，避免卡片跳動
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
+  // 只在換批次或情境時重新推薦；回饋造成的 profile 變動不立即重抓（避免卡片跳動），
+  // 但每次重抓都要用最新的口味資料，所以用 ref 取得目前的 profile
+  const profileRef = useRef(profile);
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
 
   useEffect(() => {
     if (!ready || !state.onboarded) return;
     let cancelled = false;
-    load(batch, intent)
+    fetch("/api/recommend", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ profile: profileRef.current, intent, batch }),
+    })
+      .then((r) => r.json())
+      .then((d) => d.items as Recommendation[])
       .then((list) => !cancelled && setItems(list))
       .catch(() => !cancelled && setItems([]))
       .finally(() => !cancelled && setLoadedKey(requestKey));
     return () => {
       cancelled = true;
     };
-  }, [ready, state.onboarded, batch, intent, load, requestKey]);
+  }, [ready, state.onboarded, batch, intent, requestKey]);
 
   if (!ready || !state.onboarded) return <p className="py-20 text-center text-muted">載入中…</p>;
 
   const hour = new Date().getHours();
-  const greeting = hour < 11 ? "早安" : hour < 18 ? "午安" : "晚安";
+  const greeting = hour < 5 ? "夜深了" : hour < 11 ? "早安" : hour < 18 ? "午安" : "晚安";
 
   return (
     <div>
@@ -75,8 +74,8 @@ export default function Home() {
       )}
 
       <div className={`grid gap-4 md:grid-cols-3 lg:grid-cols-5 ${loading ? "opacity-50" : ""}`}>
-        {items?.map((rec) => (
-          <RecCard key={rec.movie.id} rec={rec} onDismiss={(id) => setItems((l) => l?.filter((r) => r.movie.id !== id) ?? null)} />
+        {items?.map((rec, i) => (
+          <RecCard key={rec.movie.id} rec={rec} priority={i < 5} onDismiss={(id) => setItems((l) => l?.filter((r) => r.movie.id !== id) ?? null)} />
         ))}
       </div>
 

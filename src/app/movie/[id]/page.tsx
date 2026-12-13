@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { getMovie, getNowPlaying, getPool } from "@/lib/tmdb";
 import { rankList } from "@/lib/recommend";
 import { genreNames, COUNTRY_NAMES } from "@/lib/genres";
@@ -21,6 +22,8 @@ export default function MoviePage({ params }: Props) {
 
 async function MovieDetail({ params }: Props) {
   const { id: raw } = await params;
+  // 相似片排序會用到「今年」計算新鮮度，必須在請求時才計算
+  await connection();
   const id = Number(raw);
   if (!Number.isInteger(id) || id <= 0) notFound();
 

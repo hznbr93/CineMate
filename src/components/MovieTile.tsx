@@ -4,11 +4,11 @@ import { genreNames } from "@/lib/genres";
 import { Poster } from "./Poster";
 
 /** 精簡的海報卡：搜尋結果、片單、相似推薦用 */
-export function MovieTile({ movie, children }: { movie: Movie; children?: React.ReactNode }) {
+export function MovieTile({ movie, children, priority = false }: { movie: Movie; children?: React.ReactNode; priority?: boolean }) {
   return (
     <article className="flex flex-col gap-2">
       <Link href={`/movie/${movie.id}`} className="group block">
-        <Poster movie={movie} className="transition group-hover:-translate-y-1" />
+        <Poster movie={movie} className="transition group-hover:-translate-y-1" priority={priority} />
         <h3 className="mt-2 line-clamp-2 font-bold leading-snug group-hover:text-accent">{movie.title}</h3>
       </Link>
       <p className="text-xs text-muted">

@@ -10,6 +10,24 @@ const DAY = 60 * 60 * 24;
 
 export const OVERSEAS_COUNTRIES = ["US", "JP", "KR", "GB"] as const;
 
+/** 台灣常用的串流平台（依常見程度排序）與中文顯示名稱；TMDB 的台灣清單含許多海外小眾平台 */
+const TW_PROVIDERS: [number, string][] = [
+  [8, "Netflix"],
+  [337, "Disney+"],
+  [119, "Prime Video"],
+  [1899, "HBO Max"],
+  [350, "Apple TV+"],
+  [159, "CATCHPLAY+"],
+  [625, "LINE TV"],
+  [623, "WeTV"],
+  [344, "Rakuten Viki"],
+  [283, "Crunchyroll"],
+  [2800, "公視+"],
+  [11, "MUBI"],
+  [188, "YouTube Premium"],
+];
+const PROVIDER_NAME = new Map(TW_PROVIDERS);
+
 export function isDemoMode(): boolean {
   return !process.env.TMDB_API_KEY && !process.env.TMDB_READ_TOKEN;
 }
@@ -97,7 +115,7 @@ function fromDetail(d: TmdbDetail): Movie {
     directors: d.credits?.crew.filter((c) => c.job === "Director").map((c) => c.name) ?? [],
     cast: d.credits?.cast.slice(0, 6).map((c) => c.name) ?? [],
     keywords: d.keywords?.keywords.slice(0, 12).map((k) => k.name) ?? [],
-    providers: (tw?.flatrate ?? []).map((p) => ({ id: p.provider_id, name: p.provider_name, logo: img(p.logo_path, "w92") })),
+    providers: (tw?.flatrate ?? []).map((p) => ({ id: p.provider_id, name: PROVIDER_NAME.get(p.provider_id) ?? p.provider_name, logo: img(p.logo_path, "w92") })),
     trailerKey: trailer?.key ?? null,
   };
 }
@@ -250,16 +268,17 @@ export async function getOverseas(): Promise<{ movies: Movie[]; demo: boolean }>
         {
           language: LANG,
           region: country,
+          with_origin_country: country,
           sort_by: "popularity.desc",
-          "release_date.gte": from,
-          "release_date.lte": to,
-          "vote_average.gte": 7,
-          "vote_count.gte": 300,
-          with_release_type: "2|3|4",
+          // 用首次上映日，避免舊片重映被當成新片
+          "primary_release_date.gte": from,
+          "primary_release_date.lte": to,
+          "vote_average.gte": 6.8,
+          "vote_count.gte": 30,
         },
-        2,
+        3,
       );
-      return list.slice(0, 15).map((m) => ({ m, country }));
+      return list.slice(0, 25).map((m) => ({ m, country }));
     }),
   );
   const candidates = new Map<number, { m: Movie; country: string }>();
@@ -269,20 +288,33 @@ export async function getOverseas(): Promise<{ movies: Movie[]; demo: boolean }>
     [...candidates.values()].map(async ({ m, country }): Promise<Movie | null> => {
       try {
         const d = await detail(m.id);
-        const twRelease = d.release_dates?.results.find((r) => r.iso_3166_1 === REGION);
+        // 台灣已上映（日期在今天以前）或已上串流就排除；台灣「即將上映」的保留並標示日期
+        const twDates = (d.release_dates?.results.find((r) => r.iso_3166_1 === REGION)?.release_dates ?? [])
+          .map((r) => r.release_date.slice(0, 10))
+          .sort();
         const twStream = d["watch/providers"]?.results?.[REGION]?.flatrate?.length;
-        if (twRelease || twStream) return null;
+        if (twStream || twDates.some((x) => x <= to)) return null;
         const local = d.release_dates?.results
           .find((r) => r.iso_3166_1 === country)
           ?.release_dates.map((r) => r.release_date.slice(0, 10))
           .sort()[0];
-        return { ...fromDetail(d), foreignRelease: { country, date: local ?? m.releaseDate ?? "" } };
+        return { ...fromDetail(d), foreignRelease: { country, date: local ?? m.releaseDate ?? "", twDate: twDates[0] ?? null } };
       } catch {
         return null;
       }
     }),
   );
-  const movies = checked.filter((m): m is Movie => m !== null).sort((a, b) => b.rating - a.rating);
+  // 每個國家最多 6 部，避免單一國家佔滿
+  const perCountryCount = new Map<string, number>();
+  const movies = checked
+    .filter((m): m is Movie => m !== null)
+    .sort((a, b) => b.rating - a.rating)
+    .filter((m) => {
+      const c = m.foreignRelease!.country;
+      const n = (perCountryCount.get(c) ?? 0) + 1;
+      perCountryCount.set(c, n);
+      return n <= 6;
+    });
   return { movies, demo: false };
 }
 
@@ -293,8 +325,10 @@ export async function getProviders(): Promise<Provider[]> {
     "/watch/providers/movie",
     { language: LANG, watch_region: REGION },
   );
-  return res.results
-    .sort((a, b) => (a.display_priorities?.[REGION] ?? 999) - (b.display_priorities?.[REGION] ?? 999))
-    .slice(0, 16)
-    .map((p) => ({ id: p.provider_id, name: p.provider_name, logo: img(p.logo_path, "w92") }));
+  const byId = new Map(res.results.map((p) => [p.provider_id, p]));
+  return TW_PROVIDERS.filter(([id]) => byId.has(id)).map(([id, name]) => ({
+    id,
+    name,
+    logo: img(byId.get(id)!.logo_path, "w92"),
+  }));
 }
