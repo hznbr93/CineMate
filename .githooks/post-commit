@@ -1,0 +1,8 @@
+#!/bin/sh
+# 每次 commit 後自動同步 docs/開發紀錄.md，並把結果併入同一個 commit。
+[ -n "$CINEMATE_DOCS_SYNC" ] && exit 0
+node scripts/sync-docs.mjs >/dev/null 2>&1 || exit 0
+if ! git diff --quiet -- docs/開發紀錄.md; then
+  git add docs/開發紀錄.md
+  CINEMATE_DOCS_SYNC=1 git commit --amend --no-edit --no-verify -q
+fi

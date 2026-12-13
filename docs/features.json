@@ -1,0 +1,15 @@
+[
+  { "id": "F1", "name": "帳號系統", "status": "todo", "note": "" },
+  { "id": "F2", "name": "口味快速建檔", "status": "todo", "note": "" },
+  { "id": "F3", "name": "今晚推薦", "status": "todo", "note": "" },
+  { "id": "F4", "name": "電影詳情頁", "status": "todo", "note": "" },
+  { "id": "F5", "name": "我的平台設定", "status": "todo", "note": "" },
+  { "id": "F6", "name": "回饋機制", "status": "todo", "note": "" },
+  { "id": "F7", "name": "搜尋與篩選", "status": "todo", "note": "" },
+  { "id": "F8", "name": "片單", "status": "todo", "note": "" },
+  { "id": "F9", "name": "院線雷達", "status": "todo", "note": "" },
+  { "id": "F10", "name": "影城連結", "status": "todo", "note": "" },
+  { "id": "F11", "name": "海外好片雷達", "status": "todo", "note": "" },
+  { "id": "F12", "name": "AI 情境搜尋", "status": "todo", "note": "" },
+  { "id": "F13", "name": "主題切換", "status": "todo", "note": "" }
+]
