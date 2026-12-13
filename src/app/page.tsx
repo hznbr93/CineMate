@@ -1,69 +1,90 @@
-import Image from "next/image";
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { Recommendation, SearchIntent } from "@/lib/types";
+import { useStore } from "@/lib/store";
+import { RecCard } from "@/components/RecCard";
+import { MoodSearch } from "@/components/MoodSearch";
 
 export default function Home() {
+  const router = useRouter();
+  const { state, ready, profile } = useStore();
+  const [items, setItems] = useState<Recommendation[] | null>(null);
+  const [batch, setBatch] = useState(0);
+  const [intent, setIntent] = useState<SearchIntent | null>(null);
+  // 目前要求的批次 vs 已載入的批次；兩者不同就代表正在載入
+  const requestKey = `${batch}|${JSON.stringify(intent)}`;
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const loading = loadedKey !== requestKey;
+
+  useEffect(() => {
+    if (ready && !state.onboarded) router.replace("/onboarding");
+  }, [ready, state.onboarded, router]);
+
+  const load = useCallback(
+    async (b: number, i: SearchIntent | null) => {
+      const res = await fetch("/api/recommend", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ profile, intent: i, batch: b }),
+      });
+      return (await res.json()).items as Recommendation[];
+    },
+    // 只在換批次或情境時重新推薦；回饋造成的 profile 變動不立即重抓，避免卡片跳動
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  useEffect(() => {
+    if (!ready || !state.onboarded) return;
+    let cancelled = false;
+    load(batch, intent)
+      .then((list) => !cancelled && setItems(list))
+      .catch(() => !cancelled && setItems([]))
+      .finally(() => !cancelled && setLoadedKey(requestKey));
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, state.onboarded, batch, intent, load, requestKey]);
+
+  if (!ready || !state.onboarded) return <p className="py-20 text-center text-muted">載入中…</p>;
+
+  const hour = new Date().getHours();
+  const greeting = hour < 11 ? "早安" : hour < 18 ? "午安" : "晚安";
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div>
+      <section className="mb-6">
+        <p className="text-sm text-muted">{greeting}，今天想看什麼？</p>
+        <h1 className="font-display neon-text mt-1 text-3xl font-bold">今晚推薦 5 部</h1>
+      </section>
+
+      <MoodSearch
+        active={intent}
+        onIntent={(i) => {
+          setIntent(i);
+          setBatch(0);
+        }}
+      />
+
+      {loading && !items && <p className="py-16 text-center text-muted">正在為你挑片…</p>}
+      {items && items.length === 0 && (
+        <p className="rounded-[var(--radius)] border border-line bg-surface p-6 text-center text-muted">
+          沒有找到符合條件的片。試試換個說法，或到「設定」放寬平台條件。
+        </p>
+      )}
+
+      <div className={`grid gap-4 md:grid-cols-3 lg:grid-cols-5 ${loading ? "opacity-50" : ""}`}>
+        {items?.map((rec) => (
+          <RecCard key={rec.movie.id} rec={rec} onDismiss={(id) => setItems((l) => l?.filter((r) => r.movie.id !== id) ?? null)} />
+        ))}
+      </div>
+
+      <div className="mt-8 flex justify-center">
+        <button onClick={() => setBatch((b) => b + 1)} disabled={loading} className="rounded-full border border-accent px-6 py-2.5 text-accent hover:bg-accent hover:text-accent-fg">
+          ↻ 換一批
+        </button>
+      </div>
     </div>
   );
 }

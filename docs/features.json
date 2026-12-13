@@ -1,15 +1,15 @@
 [
-  { "id": "F1", "name": "帳號系統", "status": "todo", "note": "" },
-  { "id": "F2", "name": "口味快速建檔", "status": "todo", "note": "" },
-  { "id": "F3", "name": "今晚推薦", "status": "todo", "note": "" },
+  { "id": "F1", "name": "帳號系統", "status": "doing", "note": "Supabase 雲端同步與 RLS 已完成，登入頁待做" },
+  { "id": "F2", "name": "口味快速建檔", "status": "done", "note": "15 部片喜歡/不喜歡/跳過 + 平台選擇" },
+  { "id": "F3", "name": "今晚推薦", "status": "done", "note": "內容式推薦 + MMR 多樣性 + 推薦理由 + 換一批" },
   { "id": "F4", "name": "電影詳情頁", "status": "todo", "note": "" },
-  { "id": "F5", "name": "我的平台設定", "status": "todo", "note": "" },
-  { "id": "F6", "name": "回饋機制", "status": "todo", "note": "" },
-  { "id": "F7", "name": "搜尋與篩選", "status": "todo", "note": "" },
+  { "id": "F5", "name": "我的平台設定", "status": "doing", "note": "建檔時可選，設定頁待做" },
+  { "id": "F6", "name": "回饋機制", "status": "done", "note": "想看、看過評分、不感興趣、理由不對" },
+  { "id": "F7", "name": "搜尋與篩選", "status": "doing", "note": "API 完成，頁面待做" },
   { "id": "F8", "name": "片單", "status": "todo", "note": "" },
-  { "id": "F9", "name": "院線雷達", "status": "todo", "note": "" },
+  { "id": "F9", "name": "院線雷達", "status": "doing", "note": "API 完成，頁面待做" },
   { "id": "F10", "name": "影城連結", "status": "todo", "note": "" },
-  { "id": "F11", "name": "海外好片雷達", "status": "todo", "note": "" },
-  { "id": "F12", "name": "AI 情境搜尋", "status": "todo", "note": "" },
-  { "id": "F13", "name": "主題切換", "status": "todo", "note": "" }
+  { "id": "F11", "name": "海外好片雷達", "status": "doing", "note": "API 完成（美日韓英、排除台灣已上映/上架），頁面待做" },
+  { "id": "F12", "name": "AI 情境搜尋", "status": "done", "note": "Claude 結構化輸出；無金鑰或失敗時退回規則式解析" },
+  { "id": "F13", "name": "主題切換", "status": "doing", "note": "4 套主題 CSS 完成，切換 UI 在設定頁待做" }
 ]

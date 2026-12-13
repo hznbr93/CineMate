@@ -1,0 +1,72 @@
+export interface Provider {
+  id: number;
+  name: string;
+  logo?: string | null;
+}
+
+export interface Movie {
+  id: number;
+  title: string;
+  originalTitle: string;
+  year: number | null;
+  releaseDate: string | null;
+  runtime: number | null;
+  genres: number[];
+  overview: string;
+  poster: string | null;
+  backdrop?: string | null;
+  rating: number;
+  voteCount: number;
+  popularity: number;
+  language: string;
+  countries?: string[];
+  directors?: string[];
+  cast?: string[];
+  keywords?: string[];
+  providers?: Provider[];
+  trailerKey?: string | null;
+  /** 國外上映資訊（海外好片雷達用） */
+  foreignRelease?: { country: string; date: string } | null;
+}
+
+export interface Recommendation {
+  movie: Movie;
+  /** 0–100 的預估喜好分數 */
+  match: number;
+  reason: string;
+}
+
+/** 情境搜尋解析出的條件 */
+export interface SearchIntent {
+  genres: number[];
+  excludeGenres: number[];
+  maxRuntime: number | null;
+  minYear: number | null;
+  maxYear: number | null;
+  languages: string[];
+  keywords: string[];
+  summary: string;
+}
+
+/** 推薦時由瀏覽器送給伺服器的使用者口味資料 */
+export interface TasteProfile {
+  likes: number[];
+  dislikes: number[];
+  ratings: Record<string, number>;
+  seen: number[];
+  notInterested: number[];
+  platforms: number[];
+}
+
+export type ThemeName = "cinema" | "daylight" | "retro" | "neon";
+
+export interface UserState extends TasteProfile {
+  version: 1;
+  onboarded: boolean;
+  watchlist: number[];
+  /** 海外好片：台灣上線時通知 */
+  notify: number[];
+  theme: ThemeName;
+  city: string | null;
+  updatedAt: string;
+}
