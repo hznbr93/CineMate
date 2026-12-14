@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Movie, Provider } from "@/lib/types";
@@ -10,6 +10,15 @@ import { MascotMessage } from "@/components/MascotLoading";
 
 /** 看過：喜歡／不喜歡；沒看過：有興趣／沒興趣／跳過 */
 type Answer = "like" | "dislike" | "skip" | "interested" | "uninterested";
+
+/** 滑動超過這個距離（px）才算數 */
+const SWIPE = 80;
+
+/** 滑動方向對應的回答：→ 喜歡、← 不喜歡、↑ 有興趣、↓ 跳過 */
+function swipeAnswer(x: number, y: number): Answer | null {
+  if (Math.abs(x) >= Math.abs(y)) return x > SWIPE ? "like" : x < -SWIPE ? "dislike" : null;
+  return y < -SWIPE ? "interested" : y > SWIPE ? "skip" : null;
+}
 
 export default function Onboarding() {
   const router = useRouter();
@@ -22,6 +31,9 @@ export default function Onboarding() {
   const [picked, setPicked] = useState<number[]>([]);
   // 卡片飛出動畫進行中（避免連點）
   const [leaving, setLeaving] = useState<Answer | null>(null);
+  // 拖曳海報中的位移；放開時依方向回答
+  const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
+  const dragStart = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     fetch("/api/onboarding").then((r) => r.json()).then((d) => setMovies(d.movies));
@@ -72,6 +84,29 @@ export default function Onboarding() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (leaving) return;
+    dragStart.current = { x: e.clientX, y: e.clientY };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const start = dragStart.current;
+    if (start) setDrag({ x: e.clientX - start.x, y: e.clientY - start.y });
+  };
+  const onPointerUp = () => {
+    const a = drag ? swipeAnswer(drag.x, drag.y) : null;
+    dragStart.current = null;
+    setDrag(null);
+    if (a) answer(a);
+  };
+  // 被系統取消（例如來電、切換視窗）時只放回原位，不當作回答
+  const onPointerCancel = () => {
+    dragStart.current = null;
+    setDrag(null);
+  };
+  // 飛出動畫中顯示回答；拖曳中顯示放開後會是哪個回答
+  const stamp = leaving ?? (drag ? swipeAnswer(drag.x, drag.y) : null);
 
   const idsOf = (want: Answer) => Object.entries(answers).filter(([, a]) => a === want).map(([id]) => Number(id));
 
@@ -156,12 +191,22 @@ export default function Onboarding() {
       {current && (
         <div className="mt-6">
           <div key={current.id} className={leaving ? `fly-${leaving}` : "pop-in"}>
-            <div className="relative mx-auto w-64">
+            <div
+              className={`relative mx-auto w-64 cursor-grab touch-none select-none active:cursor-grabbing ${drag ? "" : "transition-transform duration-200"}`}
+              style={drag ? { transform: `translate(${drag.x}px, ${drag.y}px) rotate(${drag.x / 20}deg)` } : undefined}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerCancel}
+              // 擋掉瀏覽器原生的「拖曳圖片」，否則會中斷滑動
+              onDragStart={(e) => e.preventDefault()}
+            >
               <Poster movie={current} priority />
-              {leaving === "like" && <span className="bounce-in absolute left-3 top-3 rotate-[-12deg] rounded-lg border-2 border-green-400 bg-black/50 px-3 py-1 text-lg font-black text-green-400">喜歡 👍</span>}
-              {leaving === "dislike" && <span className="bounce-in absolute right-3 top-3 rotate-[12deg] rounded-lg border-2 border-red-400 bg-black/50 px-3 py-1 text-lg font-black text-red-400">不喜歡 👎</span>}
-              {leaving === "interested" && <span className="bounce-in absolute left-1/2 top-3 -translate-x-1/2 rounded-lg border-2 border-accent bg-black/50 px-3 py-1 text-lg font-black text-accent">有興趣 ✨</span>}
-              {leaving === "uninterested" && <span className="bounce-in absolute left-1/2 top-3 -translate-x-1/2 rounded-lg border-2 border-zinc-400 bg-black/50 px-3 py-1 text-lg font-black text-zinc-300">沒興趣 💤</span>}
+              {stamp === "like" && <span className="bounce-in absolute left-3 top-3 rotate-[-12deg] rounded-lg border-2 border-green-400 bg-black/50 px-3 py-1 text-lg font-black text-green-400">喜歡 👍</span>}
+              {stamp === "dislike" && <span className="bounce-in absolute right-3 top-3 rotate-[12deg] rounded-lg border-2 border-red-400 bg-black/50 px-3 py-1 text-lg font-black text-red-400">不喜歡 👎</span>}
+              {stamp === "interested" && <span className="bounce-in absolute left-1/2 top-3 -translate-x-1/2 rounded-lg border-2 border-accent bg-black/50 px-3 py-1 text-lg font-black text-accent">有興趣 ✨</span>}
+              {stamp === "uninterested" && <span className="bounce-in absolute left-1/2 top-3 -translate-x-1/2 rounded-lg border-2 border-zinc-400 bg-black/50 px-3 py-1 text-lg font-black text-zinc-300">沒興趣 💤</span>}
+              {stamp === "skip" && <span className="bounce-in absolute bottom-3 left-1/2 -translate-x-1/2 rounded-lg border-2 border-zinc-400 bg-black/50 px-3 py-1 text-lg font-black text-zinc-300">跳過 ⏭</span>}
             </div>
             {current.tag && (
               <p className="mt-4 text-center">
@@ -195,7 +240,9 @@ export default function Onboarding() {
             </button>
           </div>
           <p className="mt-3 text-center text-xs text-muted">
-            {index + 1} / {movies.length}　鍵盤：← 不喜歡　→ 喜歡　↑ 有興趣　X 沒興趣　↓ 跳過
+            {index + 1} / {movies.length}　也可以滑動海報：→ 喜歡　← 不喜歡　↑ 有興趣　↓ 跳過
+          </p>
+          <p className="mt-1 hidden text-center text-xs text-muted md:block">鍵盤：← 不喜歡　→ 喜歡　↑ 有興趣　X 沒興趣　↓ 跳過
           </p>
         </div>
       )}

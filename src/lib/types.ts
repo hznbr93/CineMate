@@ -90,7 +90,17 @@ export interface UserState extends TasteProfile {
   /** 舊資料沒有這個欄位，視為 "md" */
   fontSize?: FontSize;
   city: string | null;
+  /** 從詳情頁點平台去看的片；下次回到首頁時問「看完了嗎？」，一鍵評分 */
+  watching?: Watching | null;
   updatedAt: string;
+}
+
+export interface Watching {
+  id: number;
+  title: string;
+  poster: string | null;
+  /** 點去平台的時間（ISO） */
+  at: string;
 }
 
 /** 票房榜的一筆 */

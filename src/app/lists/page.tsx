@@ -18,6 +18,8 @@ export default function ListsPage() {
   const { state, ready, update } = useStore();
   const [tab, setTab] = useState<Tab>("watchlist");
   const [movies, setMovies] = useState<Record<number, Movie>>({});
+  /** 平台篩選："" 全部、"mine" 我訂閱的平台、或單一平台 id */
+  const [platform, setPlatform] = useState("");
 
   const ids = useMemo(() => {
     if (tab === "watchlist") return state.watchlist;
@@ -47,7 +49,12 @@ export default function ListsPage() {
 
   const current = TABS.find((t) => t.key === tab)!;
   // 最新加入的排前面
-  const list = [...ids].reverse().map((id) => movies[id]).filter(Boolean);
+  const all = [...ids].reverse().map((id) => movies[id]).filter(Boolean);
+  // 篩選選項只列出這個分頁裡有出現的平台
+  const present = [...new Map(all.flatMap((m) => m.providers ?? []).map((p) => [p.id, p])).values()];
+  const wanted = platform === "mine" ? state.platforms : platform ? [Number(platform)] : null;
+  const list = wanted ? all.filter((m) => m.providers?.some((p) => wanted.includes(p.id))) : all;
+  const chip = (on: boolean) => `press rounded-full border px-3 py-1 text-xs ${on ? "border-accent bg-accent/15 text-accent" : "border-line text-muted hover:border-accent"}`;
   const count = (t: Tab) => (t === "watchlist" ? state.watchlist.length : t === "notify" ? state.notify.length : new Set([...state.seen, ...Object.keys(state.ratings).map(Number)]).size);
 
   return (
@@ -74,11 +81,30 @@ export default function ListsPage() {
             去看今晚推薦 →
           </Link>
         </MascotMessage>
-      ) : list.length === 0 ? (
+      ) : all.length === 0 ? (
         <MascotMessage text="小影正在翻片單…" loading />
       ) : (
         <>
-        {list.length < ids.length && <p className="text-sm text-muted" role="status">還有 {ids.length - list.length} 部載入中…</p>}
+        {present.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="依平台篩選">
+            <span className="text-xs font-semibold text-muted">平台</span>
+            <button onClick={() => setPlatform("")} aria-pressed={!platform} className={chip(!platform)}>
+              全部
+            </button>
+            {state.platforms.length > 0 && (
+              <button onClick={() => setPlatform("mine")} aria-pressed={platform === "mine"} className={chip(platform === "mine")}>
+                ⭐ 我訂閱的
+              </button>
+            )}
+            {present.map((p) => (
+              <button key={p.id} onClick={() => setPlatform(String(p.id))} aria-pressed={platform === String(p.id)} className={chip(platform === String(p.id))}>
+                {p.name}
+              </button>
+            ))}
+          </div>
+        )}
+        {all.length < ids.length && <p className="text-sm text-muted" role="status">還有 {ids.length - all.length} 部載入中…</p>}
+        {list.length === 0 && <MascotMessage mood="sleep" text="這個平台上沒有片單裡的片。" />}
         <TileGrid>
           {list.map((m, i) => (
             <MovieTile key={m.id} movie={m} priority={i < 2}>

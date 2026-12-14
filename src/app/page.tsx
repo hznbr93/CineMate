@@ -8,6 +8,7 @@ import { MoodSearch } from "@/components/MoodSearch";
 import { SkeletonCards } from "@/components/Skeleton";
 import { MascotMessage } from "@/components/MascotLoading";
 import { Mascot } from "@/components/Mascot";
+import { WatchCheck } from "@/components/WatchCheck";
 
 export default function Home() {
   const router = useRouter();
@@ -69,6 +70,8 @@ export default function Home() {
         </h1>
         <p className="mt-3 max-w-xl text-sm text-muted md:text-base">依你的口味和訂閱的平台挑選，每部都告訴你為什麼適合你。</p>
       </section>
+
+      <WatchCheck />
 
       <MoodSearch
         active={intent}

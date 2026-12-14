@@ -12,7 +12,7 @@ const sans = Noto_Sans_TC({ variable: "--font-noto-sans", weight: ["400", "500",
 const serif = Noto_Serif_TC({ variable: "--font-noto-serif", weight: ["400", "700"], subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "影伴 CineMate — 少滑一點，多看一點",
+  title: { default: "影伴 CineMate — 少滑一點，多看一點", template: "%s｜影伴 CineMate" },
   description: "跨串流平台的個人電影推薦：60 秒建立口味，每次給你 5 部今晚就能看的片。",
   manifest: "/manifest.webmanifest",
 };

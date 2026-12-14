@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Movie, Recommendation, SearchIntent } from "@/lib/types";
+import type { Movie, Provider, Recommendation, SearchIntent } from "@/lib/types";
 import { GENRES } from "@/lib/genres";
 import { THEMES, type Theme } from "@/lib/themes";
 import { useStore } from "@/lib/store";
@@ -139,6 +139,9 @@ export default function SearchPage() {
   const [era, setEra] = useState("");
   const [minRating, setMinRating] = useState("");
   const [sort, setSort] = useState("popularity");
+  /** 平台："" 不限、"mine" 我訂閱的平台、或單一平台 id */
+  const [platform, setPlatform] = useState("");
+  const [providers, setProviders] = useState<Provider[]>([]);
   const [found, setFound] = useState<{ key: string; movies: Movie[] } | null>(null);
 
   const theme = THEMES.find((t) => t.id === themeId) ?? null;
@@ -148,6 +151,10 @@ export default function SearchPage() {
       .then((r) => r.json())
       .then((d) => setTrending(d.movies))
       .catch(() => setTrending([]));
+    fetch("/api/providers")
+      .then((r) => r.json())
+      .then((d) => setProviders(d.providers))
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -186,9 +193,11 @@ export default function SearchPage() {
     if (e?.min) p.set("minYear", String(e.min));
     if (e?.max) p.set("maxYear", String(e.max));
     if (minRating) p.set("minRating", minRating);
+    const ids = platform === "mine" ? profile.platforms.join(",") : platform;
+    if (ids) p.set("providers", ids);
     p.set("sort", sort);
     return p.toString();
-  }, [submittedQ, genre, lang, runtime, era, minRating, sort]);
+  }, [submittedQ, genre, lang, runtime, era, minRating, sort, platform, profile.platforms]);
 
   useEffect(() => {
     if (mode !== "filter") return;
@@ -204,7 +213,7 @@ export default function SearchPage() {
 
   const loading = found?.key !== searchKey;
   const results = found?.movies ?? [];
-  const anyFilter = !!(submittedQ || genre || lang || runtime || era || minRating);
+  const anyFilter = !!(submittedQ || genre || lang || runtime || era || minRating || platform);
 
   function resetFilters() {
     setQ("");
@@ -214,6 +223,7 @@ export default function SearchPage() {
     setRuntime("");
     setEra("");
     setMinRating("");
+    setPlatform("");
     setSort("popularity");
   }
 
@@ -351,6 +361,18 @@ export default function SearchPage() {
             <ChipRow label="年代" value={era} onChange={setEra} options={ERAS} />
             <ChipRow label="片長" value={runtime} onChange={setRuntime} options={RUNTIMES} />
             <ChipRow label="評分" value={minRating} onChange={setMinRating} options={RATINGS} />
+            {providers.length > 0 && (
+              <ChipRow
+                label="平台"
+                value={platform}
+                onChange={setPlatform}
+                options={[
+                  { v: "", label: "平台不限" },
+                  ...(profile.platforms.length ? [{ v: "mine", label: "⭐ 我訂閱的" }] : []),
+                  ...providers.map((x) => ({ v: String(x.id), label: x.name })),
+                ]}
+              />
+            )}
             <ChipRow label="排序" value={sort} onChange={setSort} options={SORTS} />
           </div>
 

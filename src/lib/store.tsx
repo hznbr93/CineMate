@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { FontSize, TasteProfile, ThemeName, UserState } from "./types";
+import type { FontSize, TasteProfile, ThemeName, UserState, Watching } from "./types";
 import { accountApi, type AuthUser } from "./account";
 
 const KEY = "cinemate:v1";
@@ -67,6 +67,7 @@ export const actions = {
   theme: (theme: ThemeName) => (s: UserState) => ({ ...s, theme }),
   fontSize: (fontSize: FontSize) => (s: UserState) => ({ ...s, fontSize }),
   city: (city: string | null) => (s: UserState) => ({ ...s, city }),
+  watching: (watching: Watching | null) => (s: UserState) => ({ ...s, watching }),
 };
 
 const union = (a: number[], b: number[]) => [...new Set([...a, ...b])];

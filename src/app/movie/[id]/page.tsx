@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -7,12 +8,27 @@ import { getShowingNow } from "@/lib/server/now-playing";
 import { rankList } from "@/lib/recommend";
 import { genreNames, COUNTRY_NAMES } from "@/lib/genres";
 import { Poster } from "@/components/Poster";
-import { ProviderChips } from "@/components/MovieMeta";
+import { WatchLinks } from "@/components/WatchLinks";
 import { MovieActions } from "@/components/MovieActions";
 import { MovieTile, TileGrid } from "@/components/MovieTile";
 import { MascotMessage } from "@/components/MascotLoading";
 
 type Props = { params: Promise<{ id: string }> };
+
+/** 每部片自己的標題與分享預覽：「片名（年份）在哪看・類似推薦」，承接「XX 在哪看」的搜尋 */
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const id = Number((await params).id);
+  const movie = Number.isInteger(id) && id > 0 ? await getMovie(id).catch(() => null) : null;
+  if (!movie) return { title: "找不到這部電影" };
+  const where = movie.providers?.length ? `台灣可在 ${movie.providers.map((p) => p.name).join("、")} 觀看。` : "";
+  const description = `${where}${movie.overview}`.slice(0, 150) || `${movie.title} 的劇情、演員、評分與類似推薦。`;
+  const title = `${movie.title}${movie.year ? `（${movie.year}）` : ""}在哪看・劇情・類似推薦`;
+  return {
+    title,
+    description,
+    openGraph: { title, description, type: "video.movie", images: movie.poster ? [movie.poster] : [] },
+  };
+}
 
 export default function MoviePage({ params }: Props) {
   return (
@@ -100,7 +116,7 @@ async function MovieDetail({ params }: Props) {
 
           <div className="space-y-2">
             <h2 className="text-sm text-muted">台灣可觀看平台</h2>
-            <ProviderChips movie={movie} empty="目前沒有台灣串流平台上架（或資料尚未更新）" />
+            <WatchLinks movie={movie} />
           </div>
 
           <MovieActions id={movie.id} />
