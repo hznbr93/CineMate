@@ -55,9 +55,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <Suspense fallback={null}>
             <MascotHelper />
           </Suspense>
-          <footer className="mx-auto max-w-6xl px-4 pb-24 text-xs text-muted md:pb-8">
-            吉祥物「小影」是本站原創角色。電影資料來源：TMDB；可觀看平台資料由 JustWatch 提供。本產品使用 TMDB API，但未經 TMDB 認可或認證。
-          </footer>
+          {/* 頁尾留白：手機版避免內容被底部導覽列擋住 */}
+          <div aria-hidden className="pb-24 md:pb-8" />
         </StoreProvider>
       </body>
     </html>
