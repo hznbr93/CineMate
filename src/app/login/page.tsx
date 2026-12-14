@@ -281,6 +281,13 @@ function AuthForm() {
       <p className="text-center text-xs text-muted">
         {hasGuestData ? "你目前用訪客身分建立的口味和片單，登入後會一起合併到帳號裡。" : "不想登入也可以直接使用，資料會存在這台裝置。"}
       </p>
+      {!hasGuestData && (
+        <p className="text-center text-sm">
+          <Link href="/onboarding" className="text-accent hover:underline">
+            先不登入，去建立口味 →
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

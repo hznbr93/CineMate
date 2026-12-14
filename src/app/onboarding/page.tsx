@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Movie, Provider } from "@/lib/types";
 import { actions, useStore } from "@/lib/store";
@@ -11,7 +12,7 @@ type Answer = "like" | "dislike" | "skip" | "interested" | "uninterested";
 
 export default function Onboarding() {
   const router = useRouter();
-  const { update } = useStore();
+  const { update, state, ready, cloud, user } = useStore();
   const [movies, setMovies] = useState<Movie[]>([]);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [index, setIndex] = useState(0);
@@ -25,6 +26,12 @@ export default function Onboarding() {
     fetch("/api/onboarding").then((r) => r.json()).then((d) => setMovies(d.movies));
     fetch("/api/providers").then((r) => r.json()).then((d) => setProviders(d.providers));
   }, []);
+
+  // 已經建過口味的人（例如剛登入、帳號資料已載入）不用再做一次，直接去看推薦。
+  // 從設定按「重新建立口味」會先把 onboarded 設成 false，所以不受影響。
+  useEffect(() => {
+    if (ready && state.onboarded && index === 0 && step === "taste") router.replace("/");
+  }, [ready, state.onboarded, index, step, router]);
 
   const current = movies[index];
   const done = movies.length > 0 && index >= movies.length;
@@ -122,6 +129,20 @@ export default function Onboarding() {
 
   return (
     <section className="mx-auto max-w-md">
+      {cloud && !user && (
+        <div className="glass pop-in mb-5 flex items-center gap-3 rounded-[var(--radius)] p-3">
+          <span className="text-2xl" aria-hidden>
+            👋
+          </span>
+          <p className="min-w-0 flex-1 text-sm">
+            <span className="font-bold">已經有帳號了嗎？</span>
+            <span className="block text-xs text-muted">登入後直接看推薦，不用再建一次口味。</span>
+          </p>
+          <Link href="/login" className="btn-glow shrink-0 rounded-full px-4 py-1.5 text-sm">
+            登入
+          </Link>
+        </div>
+      )}
       <p className="text-sm text-muted">步驟 1 / 2　口味快速建檔</p>
       <h1 className="font-display mt-1 text-3xl font-black">這些電影你<span className="text-gradient">喜歡</span>嗎？</h1>
       <p className="mt-1 text-sm text-muted">看過就說喜不喜歡；沒看過也可以告訴我們有沒有興趣。</p>
