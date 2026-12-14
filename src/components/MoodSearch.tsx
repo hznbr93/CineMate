@@ -1,17 +1,43 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { SearchIntent } from "@/lib/types";
 
-const EXAMPLES = ["想看輕鬆的，兩小時內", "下雨天想看溫暖的日本動畫", "燒腦的科幻片", "跟另一半看的浪漫喜劇"];
+const EXAMPLES = ["想看輕鬆的，兩小時內", "下雨天想看溫暖的日本動畫", "燒腦的科幻片", "跟另一半看的浪漫喜劇", "不要恐怖的韓國片", "90 年代的經典港片"];
+const RECENT_KEY = "cinemate:recent-searches";
+
+function loadRecent(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
+  } catch {
+    return [];
+  }
+}
 
 /** AI 情境搜尋：用一句話描述想看的片 */
 export function MoodSearch({ active, onIntent }: { active: SearchIntent | null; onIntent: (i: SearchIntent | null) => void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [source, setSource] = useState<string | null>(null);
+  const [recent, setRecent] = useState<string[]>([]);
+
+  // localStorage 只能在瀏覽器讀，掛載後再載入
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => setRecent(loadRecent()), []);
+
+  function remember(q: string) {
+    const next = [q, ...recent.filter((x) => x !== q)].slice(0, 6);
+    setRecent(next);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+  }
+
+  function clearRecent() {
+    setRecent([]);
+    localStorage.removeItem(RECENT_KEY);
+  }
 
   async function submit(q: string) {
     if (!q.trim()) return;
+    remember(q.trim());
     setBusy(true);
     const res = await fetch("/api/intent", {
       method: "POST",
@@ -64,7 +90,29 @@ export function MoodSearch({ active, onIntent }: { active: SearchIntent | null; 
           </button>
         </div>
       ) : (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <>
+        {recent.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted">🕘 最近搜尋</span>
+            {recent.map((r) => (
+              <button
+                key={r}
+                onClick={() => {
+                  setText(r);
+                  submit(r);
+                }}
+                className="press rounded-full bg-accent/10 px-3 py-1 text-xs text-accent ring-1 ring-accent/30 hover:bg-accent/20"
+              >
+                {r}
+              </button>
+            ))}
+            <button onClick={clearRecent} className="text-xs text-muted underline">
+              清除紀錄
+            </button>
+          </div>
+        )}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted">💡 試試看</span>
           {EXAMPLES.map((ex) => (
             <button
               key={ex}
@@ -78,6 +126,7 @@ export function MoodSearch({ active, onIntent }: { active: SearchIntent | null; 
             </button>
           ))}
         </div>
+        </>
       )}
     </div>
   );

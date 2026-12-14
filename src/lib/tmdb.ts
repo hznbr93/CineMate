@@ -253,7 +253,14 @@ export interface DiscoverOptions {
   minYear?: number | null;
   maxYear?: number | null;
   language?: string;
+  /** 多個原文語言（任一符合） */
+  languages?: string[];
+  /** popularity：熱門、rating：高評分、new：最新 */
+  sortBy?: "popularity" | "rating" | "new";
+  minRating?: number | null;
 }
+
+const SORT = { popularity: "popularity.desc", rating: "vote_average.desc", new: "primary_release_date.desc" } as const;
 
 /** 依條件探索（AI 情境搜尋、篩選用） */
 export async function discover(o: DiscoverOptions): Promise<Movie[]> {
@@ -265,25 +272,37 @@ export async function discover(o: DiscoverOptions): Promise<Movie[]> {
         (!o.maxRuntime || (m.runtime ?? 0) <= o.maxRuntime) &&
         (!o.minYear || (m.year ?? 0) >= o.minYear) &&
         (!o.maxYear || (m.year ?? 9999) <= o.maxYear) &&
-        (!o.language || m.language === o.language),
-    );
+        (!o.language || m.language === o.language) &&
+        (!o.languages?.length || o.languages.includes(m.language)) &&
+        (!o.minRating || m.rating >= o.minRating),
+    ).sort((a, b) => (o.sortBy === "rating" ? b.rating - a.rating : o.sortBy === "new" ? (b.year ?? 0) - (a.year ?? 0) : 0));
   }
+  const today = new Date().toISOString().slice(0, 10);
   return pages(
     "/discover/movie",
     {
       language: LANG,
       region: REGION,
-      sort_by: "popularity.desc",
-      "vote_count.gte": 150,
+      sort_by: SORT[o.sortBy ?? "popularity"],
+      // 依評分排序時提高門檻，避免冷門小片灌分
+      "vote_count.gte": o.sortBy === "rating" ? 500 : o.sortBy === "new" ? 50 : 150,
+      "vote_average.gte": o.minRating ?? undefined,
       with_genres: o.genres?.join("|"),
       without_genres: o.excludeGenres?.join(","),
       "with_runtime.lte": o.maxRuntime ?? undefined,
       "primary_release_date.gte": o.minYear ? `${o.minYear}-01-01` : undefined,
-      "primary_release_date.lte": o.maxYear ? `${o.maxYear}-12-31` : undefined,
-      with_original_language: o.language,
+      // 「最新」不包含還沒上映的片
+      "primary_release_date.lte": o.maxYear ? `${o.maxYear}-12-31` : o.sortBy === "new" ? today : undefined,
+      with_original_language: o.language ?? (o.languages?.length ? o.languages.join("|") : undefined),
     },
     3,
   );
+}
+
+/** 本週熱門（TMDB 全球趨勢） */
+export async function getTrending(): Promise<Movie[]> {
+  if (isDemoMode()) return [...DEMO_MOVIES].sort((a, b) => b.rating - a.rating).slice(0, 20);
+  return pages("/trending/movie/week", { language: LANG }, 1);
 }
 
 /** 台灣院線上映中 */
