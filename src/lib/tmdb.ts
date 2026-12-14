@@ -271,8 +271,10 @@ export async function findMovieByTitle(title: string, year: number): Promise<Mov
   if (isDemoMode()) return null;
   const norm = (t: string) => t.replace(/[\s:：·・，,!！?？「」『』\-—]/g, "").toLowerCase();
   // 官方片名常比 TMDB 長（例如「庫洛魔法使 劇場版：被封印的卡片」），找不到時依序改用較短的片名
+  // 官方片名常帶版本，例如「神力女超人(數位2D版)」「冰雪奇緣2 (英文版)」
+  title = title.replace(/[（(][^）)]*[）)]/g, " ").replace(/\s+/g, " ").trim();
   const queries = [
-    title.trim(),
+    title,
     title.replace(/劇場版|電影版|數位修復版|\d+週年/g, " ").trim(),
     title.split(/[：:]/)[0].trim(),
     title.split(/\s+/)[0].trim(),
@@ -281,7 +283,9 @@ export async function findMovieByTitle(title: string, year: number): Promise<Mov
     try {
       const res = await tmdb<Paged<TmdbListItem>>("/search/movie", { language: LANG, query, region: REGION }, DAY);
       const list = res.results.map(fromList).filter((m) => !m.year || Math.abs(m.year - year) <= 2);
-      const hit = list.find((m) => norm(m.title) === norm(title)) ?? list[0];
+      // 片名完全相同優先，其次選上映年份最接近的（避免把 2023 的續集配成 2025 的下一集）
+      const gap = (m: Movie) => Math.abs((m.year ?? year) - year);
+      const hit = list.find((m) => norm(m.title) === norm(title)) ?? [...list].sort((a, b) => gap(a) - gap(b))[0];
       if (hit) return (await getMovie(hit.id)) ?? hit;
     } catch {
       // 換下一個片名再試

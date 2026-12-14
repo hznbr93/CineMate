@@ -30,7 +30,7 @@ interface Snapshot {
   /** 2016 年以來累計票房最高的片（歷年排行用） */
   allTime: Row[];
 }
-const ALL_TIME_TOP = 20;
+const ALL_TIME_TOP = 50;
 
 // 資料檔約 3 MB，超過 Next 的 fetch 快取上限，自己在記憶體快取 6 小時
 let cache: { at: number; snap: Snapshot } | null = null;
