@@ -31,7 +31,10 @@ async function MovieDetail({ params }: Props) {
   const [movie, nowPlaying, pool] = await Promise.all([getMovie(id), getShowingNow(), getPool()]);
   if (!movie) notFound();
 
-  const inTheaters = nowPlaying.movies.some((m) => m.id === id);
+  const showing = nowPlaying.movies.find((m) => m.id === id);
+  const inTheaters = !!showing;
+  // 台灣上映日：院線上映中的用官方票房紀錄（重映時是這一輪的日期），否則用 TMDB 登記的台灣首映日
+  const tw = showing?.twRelease;
   // 相似片：以這部片當作唯一喜歡的片，對片庫排序
   const similar = rankList(
     pool.filter((m) => m.id !== id),
@@ -42,7 +45,8 @@ async function MovieDetail({ params }: Props) {
     .map((r) => r.movie);
 
   const facts: [string, string | null][] = [
-    ["上映", movie.releaseDate ?? (movie.year ? String(movie.year) : null)],
+    ["台灣上映", tw ? `${tw.date}${tw.rerelease ? "（重映）" : ""}` : (movie.twFirst ?? null)],
+    ["全球首映", movie.releaseDate ?? (movie.year ? String(movie.year) : null)],
     ["片長", movie.runtime ? `${movie.runtime} 分鐘` : null],
     ["類型", genreNames(movie.genres, 5).join("、") || null],
     ["導演", movie.directors?.join("、") || null],

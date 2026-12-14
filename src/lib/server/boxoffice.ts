@@ -250,6 +250,29 @@ export async function getBoxOffice(): Promise<{ week: BoxOfficeBoard; month: Box
 }
 
 /**
+ * 匯入的官方週／月票房裡，每部片「這一輪」的上映日。
+ * 官方上映日是那筆票房紀錄的登記日，老片重映常沿用好幾年前的紀錄（例如《神隱少女》登記 2022-09-08），
+ * 這時用放映天數推回這一輪的第一天：月票房放映 4 天 → 該月最後 4 天開始；不在月票房裡就看週票房。
+ */
+export function officialRuns(): { name: string; releaseDate: string; runStart: string }[] {
+  const week = latestImported("week");
+  if (!week) return [];
+  const month = IMPORTED_PERIODS.filter((p) => p.kind === "month" && p.to <= week.from && p.to >= addDays(week.from, -1))[0];
+  const inMonth = new Map(month?.rows.map((r) => [`${r.name}|${r.releaseDate}`, r]) ?? []);
+  const monthDays = month ? Math.round((Date.parse(month.to) - Date.parse(month.from)) / DAY_MS) + 1 : 0;
+  return week.rows.map((r) => {
+    let runStart = r.releaseDate;
+    if (Date.parse(week.to) - Date.parse(r.releaseDate) > 365 * DAY_MS) {
+      const m = inMonth.get(`${r.name}|${r.releaseDate}`);
+      if (m && month && m.days < monthDays) runStart = addDays(month.to, 1 - m.days);
+      else if (!m && r.days < 7) runStart = addDays(week.to, 1 - r.days);
+      else if (!m) runStart = week.from;
+    }
+    return { name: r.name, releaseDate: r.releaseDate, runStart };
+  });
+}
+
+/**
  * 最新一週「有票房」的片名（院線雷達用來判斷哪些片還在戲院）。
  * 優先用匯入的官方週票房；開放資料快照算得出更新的一週時改用快照。
  */

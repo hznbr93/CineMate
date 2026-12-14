@@ -31,6 +31,8 @@ export interface Movie {
   foreignRelease?: { country: string; date: string; twDate?: string | null } | null;
   /** 台灣院線上映日（院線雷達用）；rerelease 表示是老片重映 */
   twRelease?: { date: string; rerelease: boolean } | null;
+  /** TMDB 登記的台灣首次院線上映日（詳細資料才有） */
+  twFirst?: string | null;
 }
 
 export interface Recommendation {

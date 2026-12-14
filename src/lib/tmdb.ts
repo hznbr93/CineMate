@@ -135,6 +135,11 @@ function fromDetail(d: TmdbDetail): Movie {
     keywords: d.keywords?.keywords.slice(0, 12).map((k) => k.name) ?? [],
     providers: (tw?.flatrate ?? []).map((p) => ({ id: p.provider_id, name: PROVIDER_NAME.get(p.provider_id) ?? p.provider_name, logo: img(p.logo_path, "w92") })),
     trailerKey: trailer?.key ?? null,
+    twFirst:
+      (d.release_dates?.results.find((r) => r.iso_3166_1 === REGION)?.release_dates ?? [])
+        .filter((r) => r.type === 2 || r.type === 3)
+        .map((r) => r.release_date.slice(0, 10))
+        .sort()[0] ?? null,
   };
 }
 

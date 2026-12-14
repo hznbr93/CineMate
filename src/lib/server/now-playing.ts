@@ -1,6 +1,6 @@
 import "server-only";
 import { findMovieByTitle, getNowPlaying } from "@/lib/tmdb";
-import { latestWeekTitles } from "./boxoffice";
+import { latestWeekTitles, officialRuns } from "./boxoffice";
 import type { Movie } from "@/lib/types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -36,7 +36,22 @@ function similar(a: string, b: string) {
   return (2 * hit) / (x.length + y.length);
 }
 
-const sameTitle = (m: Movie, name: string) => [norm(m.title), norm(m.originalTitle)].some((x) => similar(x, norm(name)) >= 0.75);
+const score = (m: Movie, name: string) => Math.max(...[norm(m.title), norm(m.originalTitle)].map((x) => similar(x, norm(name))));
+const sameTitle = (m: Movie, name: string) => score(m, name) >= 0.75;
+
+/** 官方紀錄裡和這部片最像的一筆 */
+function bestOfficial<T extends { name: string }>(m: Movie, rows: T[]): T | undefined {
+  let best: T | undefined;
+  let top = 0.75;
+  for (const r of rows) {
+    const s = score(m, r.name);
+    if (s >= top) {
+      best = r;
+      top = s + 1e-9;
+    }
+  }
+  return best;
+}
 
 /**
  * 現在台灣戲院上映中的片。
@@ -67,5 +82,13 @@ export async function getShowingNow(): Promise<{ movies: Movie[]; demo: boolean 
     const old = Date.parse(week.to) - Date.parse(date) > 365 * DAY_MS || (!!m.year && m.year <= Number(date.slice(0, 4)) - 3);
     added.push({ ...m, twRelease: { date, rerelease: old } });
   });
-  return { ...res, movies: [...kept, ...added] };
+  // 上映日以官方票房紀錄為準（TMDB 的台灣日期常差幾天，或記成加映、正式上映前的日期）
+  const runs = officialRuns();
+  const movies = [...kept, ...added].map((m) => {
+    const r = bestOfficial(m, runs);
+    if (!r || !m.twRelease) return m;
+    const rerelease = r.runStart !== r.releaseDate || (!!m.year && m.year <= Number(r.runStart.slice(0, 4)) - 3) || /重映|修復/.test(r.name);
+    return { ...m, twRelease: { date: r.runStart, rerelease } };
+  });
+  return { ...res, movies };
 }
