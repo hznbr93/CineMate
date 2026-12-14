@@ -5,6 +5,10 @@ import { actions, useStore } from "@/lib/store";
 import { CINEMA_CHAINS, CITIES, mapsSearchUrl, nearbyCinemasUrl } from "@/data/cinemas";
 import { RecCard } from "@/components/RecCard";
 
+/** 今年只顯示月/日，往年加上年份 */
+const twDate = (d: string) =>
+  `${d.slice(0, 4) === String(new Date().getFullYear()) ? "" : `${d.slice(0, 4)}/`}${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+
 export default function TheatersPage() {
   const { state, ready, profile, update } = useStore();
   const [items, setItems] = useState<Recommendation[] | null>(null);
@@ -108,14 +112,24 @@ export default function TheatersPage() {
               priority={i < 5}
               onDismiss={(id) => setItems((l) => l?.filter((r) => r.movie.id !== id) ?? null)}
               extra={
-                <a
-                  href={mapsSearchUrl(`${city ?? ""} 電影院 ${rec.movie.title}`.trim())}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-accent underline-offset-2 hover:underline"
-                >
-                  🎬 找{cityLabel}哪裡在演 ↗
-                </a>
+                <>
+                  {rec.movie.twRelease && (
+                    <p className="text-xs text-muted">
+                      {rec.movie.twRelease.rerelease && (
+                        <span className="mr-1.5 rounded-full bg-accent/15 px-1.5 py-0.5 font-bold text-accent ring-1 ring-accent/40">重映</span>
+                      )}
+                      台灣 {twDate(rec.movie.twRelease.date)} 上映
+                    </p>
+                  )}
+                  <a
+                    href={mapsSearchUrl(`${city ?? ""} 電影院 ${rec.movie.title}`.trim())}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-accent underline-offset-2 hover:underline"
+                  >
+                    🎬 找{cityLabel}哪裡在演 ↗
+                  </a>
+                </>
               }
             />
           ))}

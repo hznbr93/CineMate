@@ -248,3 +248,33 @@ export async function getBoxOffice(): Promise<{ week: BoxOfficeBoard; month: Box
   const [week, month, allTime] = await Promise.all([weekBoard(latest), monthBoard(latest), allTimeBoard(latest)]);
   return { week, month, allTime, updated: latest.end };
 }
+
+/**
+ * 最新一週「有票房」的片名（院線雷達用來判斷哪些片還在戲院）。
+ * 優先用匯入的官方週票房；開放資料快照算得出更新的一週時改用快照。
+ */
+export interface WeekTitle {
+  name: string;
+  releaseDate: string;
+  amount: number;
+}
+export async function latestWeekTitles(): Promise<{ from: string; to: string; rows: WeekTitle[] } | null> {
+  const imported = latestImported("week");
+  let best = imported
+    ? { from: imported.from, to: imported.to, rows: imported.rows.filter((r) => r.amount > 0).map((r) => ({ name: r.name, releaseDate: r.releaseDate, amount: r.amount })) }
+    : null;
+  try {
+    const latest = await fetchOfficial();
+    const prev = snapshotAt(addDays(latest.end, -7));
+    if (prev && (!best || latest.end > best.to)) {
+      best = {
+        from: addDays(latest.end, -6),
+        to: latest.end,
+        rows: deltas(latest.rows, prev).map((x) => ({ name: x.row.name, releaseDate: x.row.release_date, amount: x.amount })),
+      };
+    }
+  } catch {
+    // 開放資料暫時拿不到時，用匯入的資料
+  }
+  return best;
+}

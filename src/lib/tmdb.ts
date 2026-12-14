@@ -377,8 +377,30 @@ export async function getTrending(): Promise<Movie[]> {
 export async function getNowPlaying(): Promise<{ movies: Movie[]; demo: boolean }> {
   if (isDemoMode())
     return { movies: DEMO_MOVIES.filter((m) => DEMO_NOW_PLAYING_IDS.includes(m.id)), demo: true };
-  const movies = await pages("/movie/now_playing", { language: LANG, region: REGION }, 3);
-  return { movies, demo: false };
+  const list = await pages("/movie/now_playing", { language: LANG, region: REGION }, 3);
+  // TMDB 的「上映中」是台灣上映日落在約前 6 週到後 2 天的片，列表上的日期是全球首映日。
+  // 逐部查台灣的上映日：還沒上映的去掉；老片重映（例如 2001 年的《神隱少女》）標示出來
+  const today = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const checked = await mapLimit(list, 8, async (m) => {
+    try {
+      const d = await detail(m.id);
+      const dates = (d.release_dates?.results.find((r) => r.iso_3166_1 === REGION)?.release_dates ?? [])
+        .filter((r) => r.type === 2 || r.type === 3)
+        .map((r) => r.release_date.slice(0, 10))
+        .sort();
+      // 這一輪上映日：近 60 天內最早的那個（之後的多半是 IMAX、加映場等版本）
+      const since = new Date(Date.parse(today) - 60 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const tw = dates.find((x) => x >= since && x <= today);
+      if (!tw) return null;
+      const movie = fromDetail(d);
+      // 重映：台灣在更早的年份上映過，或是 3 年以上的老片（例如修復版）
+      const rerelease = dates.some((x) => x.slice(0, 4) < tw.slice(0, 4)) || (!!movie.year && movie.year <= Number(tw.slice(0, 4)) - 3);
+      return { ...movie, twRelease: { date: tw, rerelease } };
+    } catch {
+      return m;
+    }
+  });
+  return { movies: checked.filter((m): m is Movie => !!m), demo: false };
 }
 
 /** 同時最多 limit 個請求，避免一次對 TMDB 發出幾百個請求被擋 */

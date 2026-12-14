@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { getMovie, getNowPlaying, getPool } from "@/lib/tmdb";
+import { getMovie, getPool } from "@/lib/tmdb";
+import { getShowingNow } from "@/lib/server/now-playing";
 import { rankList } from "@/lib/recommend";
 import { genreNames, COUNTRY_NAMES } from "@/lib/genres";
 import { Poster } from "@/components/Poster";
@@ -27,7 +28,7 @@ async function MovieDetail({ params }: Props) {
   const id = Number(raw);
   if (!Number.isInteger(id) || id <= 0) notFound();
 
-  const [movie, nowPlaying, pool] = await Promise.all([getMovie(id), getNowPlaying(), getPool()]);
+  const [movie, nowPlaying, pool] = await Promise.all([getMovie(id), getShowingNow(), getPool()]);
   if (!movie) notFound();
 
   const inTheaters = nowPlaying.movies.some((m) => m.id === id);
