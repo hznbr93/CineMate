@@ -26,7 +26,7 @@ const SYSTEM = `你是電影推薦 App「影伴 CineMate」的搜尋解析器。
 規則：
 - genres / excludeGenres 只能用這些 TMDB 類型 id：${GENRE_LIST}。依情境推斷（例如「輕鬆」→喜劇，「想哭」→劇情），使用者說不要的放進 excludeGenres。
 - maxRuntime 單位分鐘，沒提到時間就給 null。「兩小時內」= 120。
-- minYear / maxYear 是上映年份範圍，沒提到就 null。「90 年代」= 1990–1999，「最近」= 今年減 2 年起。
+- minYear / maxYear 是上映年份範圍，沒提到就 null。「90 年代」= 1990–1999，「2026」或「2026 年」= 2026–2026，「2020 以後」= 2020 起，「今年」「去年」換算成年份，「最近」= 今年減 2 年起。
 - languages 用 ISO 639-1 代碼（日本→ja、韓國→ko、台灣→zh、美國→en），沒提到就空陣列。
 - keywords 放 1–5 個英文 TMDB 關鍵字風格的主題詞（例如 time travel, heist, coming of age），幫助比對劇情。
 - summary 用繁體中文一句話（20 字內）說明你理解的需求，例如「兩小時內、輕鬆的日本動畫」。

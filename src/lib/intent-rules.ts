@@ -26,7 +26,7 @@ const GENRE_WORDS: [RegExp, number[]][] = [
 const LANG_WORDS: [RegExp, string][] = [
   [/日本|日片|日影/, "ja"],
   [/韓國|韓片|韓影/, "ko"],
-  [/台灣|國片/, "zh"],
+  [/台灣|台片|華語|(?<![韓美法泰英德中])國片/, "zh"],
   [/香港|港片/, "cn"],
   [/美國|好萊塢|歐美|英語/, "en"],
   [/法國|法片/, "fr"],
@@ -46,13 +46,40 @@ function parseRuntime(q: string): number | null {
   return null;
 }
 
-function parseYears(q: string): { minYear: number | null; maxYear: number | null } {
+const okYear = (y: number) => y >= 1900 && y <= new Date().getFullYear() + 2;
+
+export function parseYears(q: string): { minYear: number | null; maxYear: number | null } {
+  const now = new Date().getFullYear();
+  // 2010年代、2010s
+  const fullDecade = q.match(/((?:19|20)\d0)\s*(?:年代|s)/i);
+  if (fullDecade) {
+    const start = Number(fullDecade[1]);
+    return { minYear: start, maxYear: start + 9 };
+  }
+  // 90 年代
   const decade = q.match(/(\d{2})\s*年代/);
   if (decade) {
     const d = Number(decade[1]);
     const start = d >= 30 ? 1900 + d : 2000 + d;
     return { minYear: start, maxYear: start + 9 };
   }
+  // 2015 到 2020、2015-2020、2015～2020年
+  const range = q.match(/((?:19|20)\d{2})\s*年?\s*(?:到|至|-|–|~|～)\s*((?:19|20)\d{2})/);
+  if (range) {
+    const [a, b] = [Number(range[1]), Number(range[2])].sort((x, y) => x - y);
+    if (okYear(a) && okYear(b)) return { minYear: a, maxYear: b };
+  }
+  // 2020 年以後／之後／後／起、2010 年以前／之前／前
+  const after = q.match(/((?:19|20)\d{2})\s*年?\s*(?:以後|之後|以来|以來|後|起)/);
+  if (after && okYear(Number(after[1]))) return { minYear: Number(after[1]), maxYear: null };
+  const before = q.match(/((?:19|20)\d{2})\s*年?\s*(?:以前|之前|前)/);
+  if (before && okYear(Number(before[1]))) return { minYear: null, maxYear: Number(before[1]) };
+  // 單一年份：2026、2026年
+  const single = q.match(/(?<!\d)((?:19|20)\d{2})(?!\d)/);
+  if (single && okYear(Number(single[1]))) return { minYear: Number(single[1]), maxYear: Number(single[1]) };
+  if (/今年/.test(q)) return { minYear: now, maxYear: now };
+  if (/去年/.test(q)) return { minYear: now - 1, maxYear: now - 1 };
+  if (/前年/.test(q)) return { minYear: now - 2, maxYear: now - 2 };
   if (/最新|新片|近期|最近/.test(q)) return { minYear: new Date().getFullYear() - 2, maxYear: null };
   if (/經典|老片/.test(q)) return { minYear: null, maxYear: 2005 };
   return { minYear: null, maxYear: null };
@@ -88,7 +115,10 @@ export function parseIntentRules(query: string): SearchIntent {
   if (excludeGenres.length) parts.push("不要" + [...new Set(excludeGenres)].map((g) => GENRES[g]).join("、"));
   if (maxRuntime) parts.push(`${maxRuntime} 分鐘內`);
   if (languages.length) parts.push(languages.map((l) => LANG_NAMES[l] ?? l).join("、") + "片");
-  if (minYear || maxYear) parts.push(`年份 ${minYear ?? "不限"}–${maxYear ?? "今"}`);
+  if (minYear && minYear === maxYear) parts.push(`${minYear} 年`);
+  else if (minYear && maxYear) parts.push(`${minYear}–${maxYear} 年`);
+  else if (minYear) parts.push(`${minYear} 年以後`);
+  else if (maxYear) parts.push(`${maxYear} 年以前`);
 
   return {
     genres: [...new Set(genres)],

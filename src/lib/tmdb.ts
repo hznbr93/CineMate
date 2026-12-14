@@ -285,7 +285,8 @@ export async function discover(o: DiscoverOptions): Promise<Movie[]> {
       region: REGION,
       sort_by: SORT[o.sortBy ?? "popularity"],
       // 依評分排序時提高門檻，避免冷門小片灌分
-      "vote_count.gte": o.sortBy === "rating" ? 500 : o.sortBy === "new" ? 50 : 150,
+      // 近一兩年的新片評分人數還少，門檻放低，否則「2026 恐怖片」會幾乎找不到
+      "vote_count.gte": o.sortBy === "rating" ? 500 : o.sortBy === "new" || (o.minYear ?? 0) >= new Date().getFullYear() - 1 ? 20 : 150,
       "vote_average.gte": o.minRating ?? undefined,
       with_genres: o.genres?.join("|"),
       without_genres: o.excludeGenres?.join(","),
