@@ -60,7 +60,7 @@ function NavView({ path }: { path: string | null }) {
           <Link
             key={l.href}
             href={l.href}
-            className={`press relative flex flex-col items-center gap-0.5 py-2 text-[11px] ${active(l.href) ? "text-accent" : "text-muted"}`}
+            className={`press relative flex flex-col items-center gap-0.5 py-2 text-[0.6875rem] ${active(l.href) ? "text-accent" : "text-muted"}`}
           >
             {active(l.href) && <span aria-hidden className="bar-gradient absolute inset-x-5 top-0 h-0.5 rounded-full" />}
             <span aria-hidden className={`text-base leading-none ${active(l.href) ? "bounce-in" : ""}`}>{l.icon}</span>

@@ -2,10 +2,16 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { Provider, ThemeName } from "@/lib/types";
+import type { FontSize, Provider, ThemeName } from "@/lib/types";
 import { actions, useStore } from "@/lib/store";
 import { SYNC_LABEL } from "@/components/AccountButton";
 import { CITIES } from "@/data/cinemas";
+
+const FONT_SIZES: { id: FontSize; name: string; desc: string; sample: string }[] = [
+  { id: "sm", name: "小", desc: "一個畫面看到更多內容", sample: "text-sm" },
+  { id: "md", name: "中", desc: "預設大小", sample: "text-base" },
+  { id: "lg", name: "大", desc: "字比較大，閱讀更輕鬆", sample: "text-xl" },
+];
 
 const THEMES: { id: ThemeName; name: string; desc: string }[] = [
   { id: "cinema", name: "影廳", desc: "深黑配金色，像關燈後的戲院（預設）" },
@@ -118,6 +124,31 @@ export default function SettingsPage() {
                   {t.name} {on && "✓"}
                 </span>
                 <span className="mt-1 block text-xs text-muted">{t.desc}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Section>
+
+      <Section title="字體大小">
+        <div className="grid grid-cols-3 gap-3" role="radiogroup" aria-label="字體大小">
+          {FONT_SIZES.map((f) => {
+            const on = (state.fontSize ?? "md") === f.id;
+            return (
+              <button
+                key={f.id}
+                role="radio"
+                aria-checked={on}
+                onClick={() => update(actions.fontSize(f.id))}
+                className={`press rounded-[var(--radius)] border-2 p-3 text-center transition md:p-4 ${on ? "border-accent bg-accent/10" : "border-line hover:border-accent/60"}`}
+              >
+                <span className={`font-display block font-black leading-none ${f.sample} ${on ? "text-accent" : ""}`} aria-hidden>
+                  Aa 字
+                </span>
+                <span className="mt-2 block font-bold">
+                  {f.name} {on && "✓"}
+                </span>
+                <span className="mt-0.5 hidden text-xs text-muted sm:block">{f.desc}</span>
               </button>
             );
           })}

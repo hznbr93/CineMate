@@ -97,6 +97,11 @@ html {
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
+/* 字體大小：用百分比調整根字級，尊重使用者在瀏覽器設定的預設大小；rem 單位會一起縮放 */
+html[data-font="sm"] { font-size: 87.5%; }
+html[data-font="md"] { font-size: 100%; }
+html[data-font="lg"] { font-size: 115%; }
+
 body {
   font-family: var(--font-sans);
   min-height: 100dvh;

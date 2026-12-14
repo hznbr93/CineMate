@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { TasteProfile, ThemeName, UserState } from "./types";
+import type { FontSize, TasteProfile, ThemeName, UserState } from "./types";
 import { accountApi, type AuthUser } from "./account";
 
 const KEY = "cinemate:v1";
@@ -22,6 +22,7 @@ export const EMPTY_STATE: UserState = {
   watchlist: [],
   notify: [],
   theme: "cinema",
+  fontSize: "md",
   city: null,
   updatedAt: new Date(0).toISOString(),
 };
@@ -64,6 +65,7 @@ export const actions = {
   notify: (id: number, on: boolean) => (s: UserState) => ({ ...s, notify: toggle(s.notify, id, on), watchlist: on ? toggle(s.watchlist, id, true) : s.watchlist }),
   platforms: (ids: number[]) => (s: UserState) => ({ ...s, platforms: ids }),
   theme: (theme: ThemeName) => (s: UserState) => ({ ...s, theme }),
+  fontSize: (fontSize: FontSize) => (s: UserState) => ({ ...s, fontSize }),
   city: (city: string | null) => (s: UserState) => ({ ...s, city }),
 };
 
@@ -153,7 +155,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       let next: UserState;
       if (owner && owner !== userId) {
         // 本機是另一個帳號留下的資料：不能上傳到這個帳號
-        next = remote ?? { ...EMPTY_STATE, theme: local.theme };
+        next = remote ?? { ...EMPTY_STATE, theme: local.theme, fontSize: local.fontSize };
       } else if (owner === userId) {
         // 同一個帳號：誰新用誰（可能在離線時改過）
         next = remote && remote.updatedAt > local.updatedAt ? remote : local;
@@ -181,6 +183,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.dataset.theme = state.theme;
   }, [state.theme]);
 
+  // 字體大小（調整根字級，整個網頁的 rem 單位一起等比例縮放）
+  useEffect(() => {
+    document.documentElement.dataset.font = state.fontSize ?? "md";
+  }, [state.fontSize]);
+
   const persist = useCallback(
     (next: UserState) => {
       localStorage.setItem(KEY, JSON.stringify(next));
@@ -205,14 +212,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   /** 清掉這台裝置上的個人資料（保留外觀主題） */
   const clearLocal = useCallback(() => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    const cleared = { ...EMPTY_STATE, theme: state.theme };
+    // 主題和字體大小是這台裝置的偏好，登出後保留
+    const cleared = { ...EMPTY_STATE, theme: state.theme, fontSize: state.fontSize };
     localStorage.setItem(KEY, JSON.stringify(cleared));
     localStorage.removeItem(OWNER_KEY);
     setState(cleared);
     setUser(null);
     setLoadedFor(null);
     setSync("local");
-  }, [state.theme]);
+  }, [state.theme, state.fontSize]);
 
   /** 登出：帳號資料保留，下次登入就會回來 */
   const signOut = useCallback(async () => {

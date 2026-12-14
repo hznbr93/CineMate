@@ -64,6 +64,9 @@ export interface TasteProfile {
 
 export type ThemeName = "cinema" | "daylight" | "retro" | "neon";
 
+/** 字體大小：小、中（預設）、大 */
+export type FontSize = "sm" | "md" | "lg";
+
 export interface UserState extends TasteProfile {
   version: 1;
   onboarded: boolean;
@@ -71,6 +74,8 @@ export interface UserState extends TasteProfile {
   /** 海外好片：台灣上線時通知 */
   notify: number[];
   theme: ThemeName;
+  /** 舊資料沒有這個欄位，視為 "md" */
+  fontSize?: FontSize;
   city: string | null;
   updatedAt: string;
 }

@@ -18,12 +18,13 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#0b0b0f" };
 
 // 在頁面繪製前套用主題，避免閃爍
-const themeScript = `try{var s=JSON.parse(localStorage.getItem("cinemate:v1")||"{}");document.documentElement.dataset.theme=s.theme||"cinema"}catch(e){document.documentElement.dataset.theme="cinema"}`;
+// 在頁面繪製前套用主題與字體大小，避免閃爍
+const themeScript = `try{var s=JSON.parse(localStorage.getItem("cinemate:v1")||"{}"),d=document.documentElement;d.dataset.theme=s.theme||"cinema";d.dataset.font=s.fontSize||"md"}catch(e){document.documentElement.dataset.theme="cinema"}`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const demo = isDemoMode();
   return (
-    <html lang="zh-Hant-TW" data-theme="cinema" suppressHydrationWarning className={`${sans.variable} ${serif.variable}`}>
+    <html lang="zh-Hant-TW" data-theme="cinema" data-font="md" suppressHydrationWarning className={`${sans.variable} ${serif.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
