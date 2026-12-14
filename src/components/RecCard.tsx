@@ -7,6 +7,18 @@ import { Poster } from "./Poster";
 import { MovieMeta, ProviderChips } from "./MovieMeta";
 import { Stars } from "./Stars";
 
+/**
+ * 推薦卡的格線：手機一欄、平板三欄、桌機五欄。
+ * 用 grid-cols-1（minmax(0, 1fr)）讓欄寬跟著畫面縮，不會被長片名或不換行的文字撐出畫面。
+ */
+export function RecGrid({ children, className = "", ...rest }: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div className={`grid grid-cols-1 gap-4 md:grid-cols-3 lg:grid-cols-5 ${className}`} {...rest}>
+      {children}
+    </div>
+  );
+}
+
 export function RecCard({
   rec,
   onDismiss,
@@ -34,7 +46,7 @@ export function RecCard({
   return (
     <div className="rise" style={{ "--i": index } as React.CSSProperties}>
     <article className="glass lift flex h-full gap-4 rounded-[var(--radius)] p-3 md:flex-col md:p-4">
-      <Link href={`/movie/${m.id}`} className="w-28 shrink-0 md:w-full">
+      <Link href={`/movie/${m.id}`} className="w-24 shrink-0 min-[400px]:w-28 md:w-full">
         <Poster movie={m} priority={priority} />
       </Link>
       <div className="flex min-w-0 flex-1 flex-col gap-2">

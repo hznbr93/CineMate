@@ -34,6 +34,8 @@ export default function Onboarding() {
   // 拖曳海報中的位移；放開時依方向回答
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const dragStart = useRef<{ x: number; y: number } | null>(null);
+  // 答題區（海報＋按鈕）；手機上答完一題若按鈕跑出畫面，捲回來讓下一張整個看得到
+  const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetch("/api/onboarding").then((r) => r.json()).then((d) => setMovies(d.movies));
@@ -57,9 +59,17 @@ export default function Onboarding() {
       setIndex((i) => i + 1);
       setLeaving(null);
       setDrag(null);
+      requestAnimationFrame(() => {
+        const el = cardRef.current;
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        // 底部留給手機導覽列
+        if (r.top < 0 || r.bottom > innerHeight - 72) el.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
+      });
     };
     // 減少動態效果時直接換下一張
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return next();
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) return next();
     setLeaving(a);
     setTimeout(next, 300);
   }
@@ -157,7 +167,7 @@ export default function Onboarding() {
             );
           })}
         </div>
-        <button onClick={finish} className="btn-glow mt-8 w-full rounded-full py-3">
+        <button onClick={finish} className="btn-glow mt-8 w-full rounded-full py-2.5 sm:py-3">
           開始看推薦
         </button>
       </section>
@@ -193,10 +203,10 @@ export default function Onboarding() {
       {!movies.length && <MascotMessage text="小影正在挑幾部電影給你…" loading className="mt-10" />}
 
       {current && (
-        <div className="mt-6">
+        <div ref={cardRef} className="mt-4 scroll-mt-20 sm:mt-6">
           <div key={current.id} className={leaving ? `fly-${leaving}` : "pop-in"}>
             <div
-              className={`relative mx-auto w-64 cursor-grab touch-none select-none active:cursor-grabbing ${drag ? "" : "transition-transform duration-200"}`}
+              className={`relative mx-auto w-[clamp(8rem,26svh,16rem)] cursor-grab touch-none select-none active:cursor-grabbing ${drag ? "" : "transition-transform duration-200"}`}
               style={drag ? { transform: `translate(${drag.x}px, ${drag.y}px) rotate(${drag.x / 20}deg)` } : undefined}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
@@ -222,21 +232,21 @@ export default function Onboarding() {
               <MovieMeta movie={current} />
             </div>
           </div>
-          <p className="mt-6 text-xs font-semibold tracking-wider text-muted">看過的話</p>
+          <p className="mt-4 text-xs font-semibold tracking-wider text-muted sm:mt-6">看過的話</p>
           <div className="mt-1.5 grid grid-cols-2 gap-3">
-            <button onClick={() => answer("dislike")} className="press glass rounded-full py-3 hover:border-red-400">
+            <button onClick={() => answer("dislike")} className="press glass rounded-full py-2.5 sm:py-3 hover:border-red-400">
               👎 不喜歡
             </button>
-            <button onClick={() => answer("like")} className="btn-glow rounded-full py-3">
+            <button onClick={() => answer("like")} className="btn-glow rounded-full py-2.5 sm:py-3">
               👍 喜歡
             </button>
           </div>
-          <p className="mt-4 text-xs font-semibold tracking-wider text-muted">沒看過的話</p>
+          <p className="mt-3 text-xs font-semibold tracking-wider text-muted sm:mt-4">沒看過的話</p>
           <div className="mt-1.5 grid grid-cols-3 gap-3">
-            <button onClick={() => answer("uninterested")} className="press glass rounded-full py-3 text-muted hover:border-zinc-400">
+            <button onClick={() => answer("uninterested")} className="press glass rounded-full py-2.5 sm:py-3 text-muted hover:border-zinc-400">
               💤 沒興趣
             </button>
-            <button onClick={() => answer("skip")} className="press glass rounded-full py-3 text-muted">
+            <button onClick={() => answer("skip")} className="press glass rounded-full py-2.5 sm:py-3 text-muted">
               跳過
             </button>
             <button onClick={() => answer("interested")} className="press glass rounded-full border-accent/60 py-3 text-accent hover:bg-accent/10">
@@ -263,7 +273,7 @@ export default function Onboarding() {
           </p>
           {wanted > 0 && <p className="mt-2 text-sm text-muted">有興趣的片已經幫你放進「片單 → 想看」。</p>}
           {liked === 0 && wanted === 0 && <p className="mt-2 text-sm text-muted">沒有喜歡的也沒關係，我們會先推薦口碑最好的片，再從你的評分慢慢學習。</p>}
-          <button onClick={() => setStep("platforms")} className="btn-glow mt-6 w-full rounded-full py-3">
+          <button onClick={() => setStep("platforms")} className="btn-glow mt-6 w-full rounded-full py-2.5 sm:py-3">
             下一步：選擇平台
           </button>
         </div>

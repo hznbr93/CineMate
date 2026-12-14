@@ -27,7 +27,7 @@ export function WatchLinks({ movie }: { movie: Movie }) {
               target="_blank"
               rel="noopener noreferrer"
               onClick={remember}
-              className="press inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-3 py-1 text-sm hover:border-accent hover:text-accent"
+              className="press inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-3 py-1 text-sm pointer-coarse:min-h-9 hover:border-accent hover:text-accent"
             >
               {p.name}
               <span aria-hidden className="text-xs">↗</span>

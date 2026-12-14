@@ -217,6 +217,17 @@ body {
   transition: opacity 0.3s;
   pointer-events: none;
 }
+/* 觸控裝置：按鈕與下拉選單至少 36px 高，手指好按；滑鼠操作的桌機版面不變。
+   放在 base 層，個別元件明確指定高度時仍以元件為準。 */
+@layer base {
+  @media (pointer: coarse) {
+    button, select { min-height: 2.25rem; }
+  }
+}
+/* 文字連結型的小按鈕，在觸控裝置上撐出足夠的點擊範圍 */
+@media (pointer: coarse) {
+  .tap { display: inline-flex; align-items: center; min-height: 2.25rem; }
+}
 @media (hover: hover) {
   .lift:hover { transform: translateY(-6px); box-shadow: 0 18px 40px rgb(var(--glow) / 0.22); }
   .lift:hover::before { opacity: 1; }

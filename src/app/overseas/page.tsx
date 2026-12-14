@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { Recommendation } from "@/lib/types";
 import { COUNTRY_NAMES } from "@/lib/genres";
 import { actions, useStore } from "@/lib/store";
-import { RecCard } from "@/components/RecCard";
+import { RecCard, RecGrid } from "@/components/RecCard";
 import { MascotMessage } from "@/components/MascotLoading";
 
 const COUNTRIES = ["US", "JP", "KR", "GB", "TH"] as const;
@@ -98,7 +98,7 @@ export default function OverseasPage() {
             <span className="text-gradient">{g.year}</span>
             <span className="text-sm font-normal text-muted">{g.recs.length} 部</span>
           </h2>
-      <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
+      <RecGrid>
         {g.recs.map((rec, i) => {
           const fr = rec.movie.foreignRelease;
           const on = state.notify.includes(rec.movie.id);
@@ -135,7 +135,7 @@ export default function OverseasPage() {
             />
           );
         })}
-      </div>
+      </RecGrid>
         </section>
       ))}
       <p className="text-xs text-muted">「通知我」目前會把片加進「片單 → 等台灣上映」，提醒功能將在之後版本推出。資料來源：TMDB，台灣平台以 TMDB 收錄為準。</p>

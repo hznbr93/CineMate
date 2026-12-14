@@ -81,7 +81,7 @@ async function MovieDetail({ params }: Props) {
           <div className="absolute inset-0 bg-gradient-to-b from-bg/40 via-bg/75 to-bg" />
         </div>
       )}
-      <Link href="/" className="press inline-block text-sm text-muted hover:text-accent">
+      <Link href="/" className="tap press inline-block text-sm text-muted hover:text-accent">
         ← 回到今晚推薦
       </Link>
 

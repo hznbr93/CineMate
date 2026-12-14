@@ -6,7 +6,7 @@ import { GENRES } from "@/lib/genres";
 import { THEMES, type Theme } from "@/lib/themes";
 import { useStore } from "@/lib/store";
 import { MoodSearch } from "@/components/MoodSearch";
-import { RecCard } from "@/components/RecCard";
+import { RecCard, RecGrid } from "@/components/RecCard";
 import { MovieTile, TileGrid } from "@/components/MovieTile";
 import { MascotMessage } from "@/components/MascotLoading";
 
@@ -275,11 +275,11 @@ export default function SearchPage() {
                     <p className="text-sm text-muted">為你挑了 {recs.length} 部</p>
                     <RandomPick ids={recs.map((r) => r.movie.id)} />
                   </div>
-                  <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
+                  <RecGrid>
                     {recs.map((r, i) => (
                       <RecCard key={r.movie.id} rec={r} index={i} priority={i < 5} onDismiss={(id) => setRecs((l) => l?.filter((x) => x.movie.id !== id) ?? null)} />
                     ))}
-                  </div>
+                  </RecGrid>
                 </>
               )}
 

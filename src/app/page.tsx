@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Recommendation, SearchIntent } from "@/lib/types";
 import { useStore } from "@/lib/store";
-import { RecCard } from "@/components/RecCard";
+import { RecCard, RecGrid } from "@/components/RecCard";
 import { MoodSearch } from "@/components/MoodSearch";
 import { SkeletonCards } from "@/components/Skeleton";
 import { MascotMessage } from "@/components/MascotLoading";
@@ -86,11 +86,11 @@ export default function Home() {
         <MascotMessage mood="sad" className="glass rounded-[var(--radius)] p-6" text="小影找不到符合條件的片…試試換個說法，或到「設定」放寬平台條件。" />
       )}
 
-      <div className={`grid gap-4 transition-opacity duration-300 md:grid-cols-3 lg:grid-cols-5 ${loading ? "pointer-events-none opacity-40" : ""}`}>
+      <RecGrid className={`transition-opacity duration-300 ${loading ? "pointer-events-none opacity-40" : ""}`}>
         {items?.map((rec, i) => (
           <RecCard key={rec.movie.id} rec={rec} index={i} priority={i < 5} onDismiss={(id) => setItems((l) => l?.filter((r) => r.movie.id !== id) ?? null)} />
         ))}
-      </div>
+      </RecGrid>
 
       <div className="mt-8 flex justify-center">
         <button onClick={() => setBatch((b) => b + 1)} disabled={loading} className="btn-glow group rounded-full px-7 py-3">

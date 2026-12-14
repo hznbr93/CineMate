@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { Recommendation } from "@/lib/types";
 import { actions, useStore } from "@/lib/store";
 import { CINEMA_CHAINS, CITIES, mapsSearchUrl, nearbyCinemasUrl } from "@/data/cinemas";
-import { RecCard } from "@/components/RecCard";
+import { RecCard, RecGrid } from "@/components/RecCard";
 import { MascotMessage } from "@/components/MascotLoading";
 
 /** 今年只顯示月/日，往年加上年份 */
@@ -69,7 +69,7 @@ export default function TheatersPage() {
         {demo && <p className="mt-2 text-xs text-muted">示範模式：上映清單為示範資料。</p>}
       </section>
 
-      <section className="space-y-4 glass rounded-[var(--radius)] p-5">
+      <section className="space-y-4 glass rounded-[var(--radius)] p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="font-display text-xl font-bold">找影城</h2>
           <select
@@ -90,16 +90,23 @@ export default function TheatersPage() {
           </button>
           {geo === "denied" && <span className="text-xs text-muted">無法取得位置，請改選縣市。</span>}
         </div>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {/* 手機兩欄小卡、按鈕上下排；平板以上改成較寬的卡片格線 */}
+        <ul className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
           {CINEMA_CHAINS.map((c) => (
-            <li key={c.id} className="glass lift flex flex-col gap-2 rounded-[var(--radius)] p-3">
+            <li key={c.id} className="glass lift flex min-w-0 flex-col gap-2 rounded-[var(--radius)] p-2.5 sm:p-3">
               <span className="font-bold">{c.name}</span>
-              <div className="flex flex-wrap gap-2 text-xs">
-                <a href={c.url} target="_blank" rel="noopener noreferrer" className="btn-glow rounded-full px-3 py-1">
+              <div className="flex flex-col gap-1.5 text-xs sm:flex-row sm:flex-wrap sm:gap-2">
+                <a href={c.url} target="_blank" rel="noopener noreferrer" aria-label={`${c.name}官網查場次（新分頁）`} className="tap btn-glow justify-center rounded-full px-3 py-1 text-center">
                   官網查場次 ↗
                 </a>
-                <a href={mapsSearchUrl(`${city ?? ""} ${c.name}`.trim())} target="_blank" rel="noopener noreferrer" className="rounded-full border border-line px-3 py-1">
-                  {cityLabel}分店地圖 ↗
+                <a
+                  href={mapsSearchUrl(`${city ?? ""} ${c.name}`.trim())}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`${cityLabel}的${c.name}分店地圖（新分頁）`}
+                  className="tap justify-center rounded-full border border-line px-3 py-1 text-center"
+                >
+                  <span className="hidden sm:inline">{cityLabel}</span>分店地圖 ↗
                 </a>
               </div>
             </li>
@@ -112,7 +119,7 @@ export default function TheatersPage() {
         <h2 className="font-display text-xl font-bold">上映中，最合你口味</h2>
         {!items && <MascotMessage text="小影正在查戲院上映清單…" loading />}
         {items && items.length === 0 && <MascotMessage mood="sad" text="目前沒有上映資料。" />}
-        <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
+        <RecGrid>
           {items?.map((rec, i) => (
             <RecCard
               key={rec.movie.id}
@@ -138,7 +145,7 @@ export default function TheatersPage() {
                     href={mapsSearchUrl(`${city ?? ""} 電影院 ${rec.movie.title}`.trim())}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-xs text-accent underline-offset-2 hover:underline"
+                    className="tap text-xs text-accent underline-offset-2 hover:underline"
                   >
                     🎬 找{cityLabel}哪裡在演 ↗
                   </a>
@@ -146,7 +153,7 @@ export default function TheatersPage() {
               }
             />
           ))}
-        </div>
+        </RecGrid>
       </section>
     </div>
   );

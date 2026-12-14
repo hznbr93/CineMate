@@ -31,7 +31,7 @@ function NavView({ path }: { path: string | null }) {
     <>
       <header className="glass sticky top-0 z-30 border-x-0 border-t-0">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
-          <Link href="/" className="font-display flex items-center gap-2 text-lg font-bold tracking-wide">
+          <Link href="/" className="tap font-display flex items-center gap-2 text-lg font-bold tracking-wide">
             <span aria-hidden className="spin-slow text-xl text-accent">✷</span>
             <span className="text-gradient">影伴</span> CineMate
           </Link>
@@ -55,7 +55,7 @@ function NavView({ path }: { path: string | null }) {
       </header>
       <nav
         aria-label="底部導覽"
-        className="glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-7 border-x-0 border-b-0 md:hidden"
+        className="glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-7 border-x-0 border-b-0 pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         {LINKS.map((l) => (
           <Link

@@ -312,7 +312,7 @@ function PasswordField(p: { value: string; onChange: (v: string) => void; show: 
           onChange={(e) => p.onChange(e.target.value)}
           className={`${input} pr-16`}
         />
-        <button type="button" onClick={p.onToggle} className="absolute inset-y-0 right-3 text-xs text-muted hover:text-fg" aria-label={p.show ? "隱藏密碼" : "顯示密碼"}>
+        <button type="button" onClick={p.onToggle} className="absolute inset-y-0 right-1 px-2 text-xs text-muted hover:text-fg" aria-label={p.show ? "隱藏密碼" : "顯示密碼"}>
           {p.show ? "隱藏" : "顯示"}
         </button>
       </span>

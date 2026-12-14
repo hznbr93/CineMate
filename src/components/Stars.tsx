@@ -14,7 +14,7 @@ export function Stars({ value, onChange, size = "text-2xl" }: { value: number; o
           aria-label={`${n} 星`}
           onMouseEnter={() => setHover(n)}
           onClick={() => onChange(n)}
-          className={`${size} leading-none transition ${n <= shown ? "text-accent" : "text-line"}`}
+          className={`${size} leading-none transition pointer-coarse:px-1.5 ${n <= shown ? "text-accent" : "text-line"}`}
         >
           ★
         </button>

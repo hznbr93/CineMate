@@ -227,7 +227,7 @@ export default function SettingsPage() {
       <MascotSection />
 
       <p className="text-center text-xs text-muted">
-        <Link href="/about" className="underline underline-offset-2 hover:text-accent">
+        <Link href="/about" className="tap underline underline-offset-2 hover:text-accent">
           關於影伴・資料來源・隱私權政策・服務條款
         </Link>
       </p>
