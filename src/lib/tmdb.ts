@@ -8,7 +8,7 @@ const LANG = "zh-TW";
 const REGION = "TW";
 const DAY = 60 * 60 * 24;
 
-export const OVERSEAS_COUNTRIES = ["US", "JP", "KR", "GB"] as const;
+export const OVERSEAS_COUNTRIES = ["US", "JP", "KR", "GB", "TH"] as const;
 
 /** 台灣常用的串流平台（依常見程度排序）與中文顯示名稱；TMDB 的台灣清單含許多海外小眾平台 */
 const TW_PROVIDERS: [number, string][] = [
@@ -27,6 +27,9 @@ const TW_PROVIDERS: [number, string][] = [
   [188, "YouTube Premium"],
 ];
 const PROVIDER_NAME = new Map(TW_PROVIDERS);
+
+/** TMDB 上評分人數普遍偏少的語言 */
+const SMALL_LANGS = new Set(["th"]);
 
 export function isDemoMode(): boolean {
   return !process.env.TMDB_API_KEY && !process.env.TMDB_READ_TOKEN;
@@ -66,6 +69,7 @@ interface TmdbDetail extends Omit<TmdbListItem, "genre_ids"> {
   production_countries?: { iso_3166_1: string }[];
   origin_country?: string[];
   belongs_to_collection?: { id: number } | null;
+  translations?: { translations: { iso_3166_1: string; iso_639_1: string; data: { title?: string; overview?: string } }[] };
   credits?: { cast: { name: string }[]; crew: { name: string; job: string }[] };
   keywords?: { keywords: { name: string }[] };
   videos?: { results: { key: string; site: string; type: string; iso_639_1: string }[] };
@@ -110,8 +114,20 @@ function fromDetail(d: TmdbDetail): Movie {
   const trailer =
     d.videos?.results.find((v) => v.site === "YouTube" && v.type === "Trailer" && v.iso_639_1 === "zh") ??
     d.videos?.results.find((v) => v.site === "YouTube" && v.type === "Trailer");
+  // 沒有台灣中文片名／簡介時（例如冷門泰國片只有泰文），依序改用香港、中國、英文版本
+  const pick = (field: "title" | "overview") => {
+    const list = d.translations?.translations ?? [];
+    for (const [lang, region] of [["zh", "HK"], ["zh", "CN"], ["zh", "SG"], ["en", "US"], ["en", ""]]) {
+      const v = list.find((t) => t.iso_639_1 === lang && (!region || t.iso_3166_1 === region))?.data[field]?.trim();
+      if (v) return v;
+    }
+    return null;
+  };
+  const untranslated = d.title === d.original_title && !["zh", "cn", "en"].includes(d.original_language);
+  const title = (untranslated && pick("title")) || d.title;
+  const overview = d.overview?.trim() || pick("overview") || "";
   return {
-    ...fromList({ ...d, genre_ids: d.genres.map((g) => g.id) }),
+    ...fromList({ ...d, title, overview, genre_ids: d.genres.map((g) => g.id) }),
     runtime: d.runtime,
     countries: d.production_countries?.map((c) => c.iso_3166_1) ?? [],
     directors: d.credits?.crew.filter((c) => c.job === "Director").map((c) => c.name) ?? [],
@@ -125,7 +141,7 @@ function fromDetail(d: TmdbDetail): Movie {
 async function detail(id: number): Promise<TmdbDetail> {
   return tmdb<TmdbDetail>(`/movie/${id}`, {
     language: LANG,
-    append_to_response: "credits,keywords,videos,watch/providers,release_dates",
+    append_to_response: "credits,keywords,videos,watch/providers,release_dates,translations",
     include_video_language: "zh,en,null",
   });
 }
@@ -188,7 +204,7 @@ function pickDiverse(list: Movie[], n: number, usedIds: Set<number>, usedGenres:
 
 /**
  * 首次建檔用的 15 部片：混合不同族群容易看過的片，讓各年齡層都能快速表態。
- * 經典 4、近年熱門 4、日本動畫 2、日韓電影 2、華語 3，交錯排列。
+ * 經典 3、近年熱門 4、日本動畫 2、日韓電影 2、泰國電影 1、華語 3，交錯排列。
  */
 export async function getOnboardingMovies(): Promise<Movie[]> {
   if (isDemoMode()) {
@@ -197,7 +213,7 @@ export async function getOnboardingMovies(): Promise<Movie[]> {
   }
   const year = new Date().getFullYear();
   const base = { language: LANG, region: REGION, sort_by: "vote_count.desc" };
-  const [classic, recent, anime, jk, chinese] = await Promise.all([
+  const [classic, recent, anime, jk, chinese, thai] = await Promise.all([
     pages("/movie/top_rated", { language: LANG, region: REGION }, 3).then((l) =>
       l.filter((m) => m.voteCount > 2000 && (m.year ?? year) <= year - 10),
     ),
@@ -205,6 +221,7 @@ export async function getOnboardingMovies(): Promise<Movie[]> {
     pages("/discover/movie", { ...base, with_genres: 16, with_original_language: "ja", "vote_count.gte": 500 }, 1),
     pages("/discover/movie", { ...base, without_genres: 16, with_original_language: "ja|ko", "vote_count.gte": 500 }, 1),
     pages("/discover/movie", { ...base, with_original_language: "zh|cn", "vote_count.gte": 100 }, 2),
+    pages("/discover/movie", { ...base, with_original_language: "th", "vote_count.gte": 100 }, 1),
   ]);
 
   const usedIds = new Set<number>();
@@ -213,20 +230,21 @@ export async function getOnboardingMovies(): Promise<Movie[]> {
   const groups: { tag: string; movies: Movie[] }[] = [
     { tag: "日本動畫", movies: pickDiverse(anime, 2, usedIds, usedGenres) },
     { tag: "日韓電影", movies: pickDiverse(jk, 2, usedIds, usedGenres) },
+    { tag: "泰國電影", movies: pickDiverse(thai, 1, usedIds, usedGenres) },
     { tag: "華語片", movies: pickDiverse(chinese, 3, usedIds, usedGenres) },
     { tag: "近年熱門", movies: pickDiverse(recent, 4, usedIds, usedGenres) },
-    { tag: "經典", movies: pickDiverse(classic, 4, usedIds, usedGenres) },
+    { tag: "經典", movies: pickDiverse(classic, 3, usedIds, usedGenres) },
   ];
 
   // 某組不足時，用經典與近年熱門補滿 15 部
   const total = groups.reduce((n, g) => n + g.movies.length, 0);
   if (total < 15) {
     const extra = pickDiverse([...classic, ...recent], 15 - total, usedIds, new Set());
-    groups[4].movies.push(...extra);
+    groups[5].movies.push(...extra);
   }
 
-  // 交錯排列：經典、近年熱門、華語、日本動畫、日韓電影輪流出現
-  const order = [4, 3, 2, 0, 1].map((i) => groups[i]);
+  // 交錯排列：經典、近年熱門、華語、日本動畫、日韓電影、泰國電影輪流出現
+  const order = [5, 4, 3, 0, 1, 2].map((i) => groups[i]);
   const out: Movie[] = [];
   for (let round = 0; out.length < 15 && round < 15; round++) {
     for (const g of order) {
@@ -293,8 +311,13 @@ export async function discover(o: DiscoverOptions): Promise<Movie[]> {
       sort_by: SORT[o.sortBy ?? "popularity"],
       // 依評分排序時提高門檻，避免冷門小片灌分
       // 近一兩年的新片評分人數還少，門檻放低，否則「2026 恐怖片」會幾乎找不到
+      // 泰國片這類評分人數普遍少的語言，門檻降到五分之一，否則幾乎找不到
       "vote_count.gte":
-        o.minVotes ?? (o.sortBy === "rating" ? 500 : o.sortBy === "new" || (o.minYear ?? 0) >= new Date().getFullYear() - 1 ? 20 : 150),
+        o.minVotes ??
+        Math.ceil(
+          (o.sortBy === "rating" ? 500 : o.sortBy === "new" || (o.minYear ?? 0) >= new Date().getFullYear() - 1 ? 20 : 150) *
+            (o.languages?.length && o.languages.every((l) => SMALL_LANGS.has(l)) ? 0.2 : 1),
+        ),
       "vote_average.gte": o.minRating ?? undefined,
       with_genres: o.genres?.join("|"),
       without_genres: o.excludeGenres?.join(","),
@@ -342,7 +365,8 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (x: T) => Promise<R
 /** 海外好片雷達涵蓋幾年 */
 export const OVERSEAS_YEARS = 20;
 export const OVERSEAS_PER_YEAR = 10;
-const OVERSEAS_PER_COUNTRY = 4; // 每年同一國最多幾部，避免整年都是美國片
+const OVERSEAS_PER_COUNTRY = 4;
+const OVERSEAS_THAI_SLOTS = 2; // 每年保留給泰國片的名額 // 每年同一國最多幾部，避免整年都是美國片
 
 /** 台灣所有看片管道（訂閱、租借、購買、免費）的 TMDB 平台 id */
 async function allTwProviderIds(): Promise<number[]> {
@@ -351,7 +375,7 @@ async function allTwProviderIds(): Promise<number[]> {
 }
 
 /**
- * 海外好片雷達：近 20 年美日韓英出品的好片中，目前在台灣串流、租借、購買都看不到的片。
+ * 海外好片雷達：近 20 年美日韓英泰出品的好片中，目前在台灣串流、租借、購買都看不到的片。
  * 每年精選 10 部，依上映日期新到舊排序。
  *
  * TMDB 對舊片的台灣上映紀錄很不完整，無法可靠判斷「台灣是否上映過」，
@@ -372,25 +396,31 @@ export async function getOverseas(exclude: Set<number> = new Set()): Promise<{ m
   const countries = new Set<string>(OVERSEAS_COUNTRIES);
 
   const perYear = await mapLimit(years, 6, async (year) => {
-    const list = await pages(
-      "/discover/movie",
-      {
-        language: LANG,
-        with_origin_country: OVERSEAS_COUNTRIES.join("|"),
-        primary_release_year: year,
-        "primary_release_date.lte": today,
-        "vote_average.gte": 6.5,
-        // 新片評分人數還少；舊片要求多一點，確保是公認的好片
-        "vote_count.gte": year === thisYear ? 10 : year === thisYear - 1 ? 20 : 50,
-        // 排除紀錄片、演唱會、電視電影與短片
-        without_genres: "99|10770",
-        "with_runtime.gte": 60,
-        watch_region: REGION,
-        without_watch_providers: without,
-        sort_by: "popularity.desc",
-      },
-      3,
-    );
+    const query = (origin: string, minVotes: number, n: number) =>
+      pages(
+        "/discover/movie",
+        {
+          language: LANG,
+          with_origin_country: origin,
+          primary_release_year: year,
+          "primary_release_date.lte": today,
+          "vote_average.gte": 6.5,
+          "vote_count.gte": minVotes,
+          // 排除紀錄片、演唱會、電視電影與短片
+          without_genres: "99|10770",
+          "with_runtime.gte": 60,
+          watch_region: REGION,
+          without_watch_providers: without,
+          sort_by: "popularity.desc",
+        },
+        n,
+      );
+    const [list, thaiList] = await Promise.all([
+      // 新片評分人數還少；舊片要求多一點，確保是公認的好片
+      query(OVERSEAS_COUNTRIES.join("|"), year === thisYear ? 10 : year === thisYear - 1 ? 20 : 50, 3),
+      // 泰國片評分人數普遍少，和美日片一起排會被擠掉，另外查並保留名額
+      query("TH", year >= thisYear - 1 ? 5 : 10, 1),
+    ]);
     // 評分依人數校正（人數少的往 6.5 拉），依序查詳細資料，湊滿一年的量就停
     const score = (m: Movie) => (m.voteCount * m.rating + 200 * 6.5) / (m.voteCount + 200);
     const ranked = list.filter((m) => !exclude.has(m.id)).sort((a, b) => score(b) - score(a));
@@ -424,13 +454,27 @@ export async function getOverseas(exclude: Set<number> = new Set()): Promise<{ m
       .filter((x): x is { movie: Movie; series: number | null } => x !== null)
       .filter((x) => x.series === null || (!series.has(x.series) && !!series.add(x.series)))
       .map((x) => x.movie);
-    const count = new Map<string, number>();
-    const picked = ok.filter((m) => {
-      const c = m.foreignRelease!.country;
-      const n = (count.get(c) ?? 0) + 1;
-      count.set(c, n);
-      return n <= OVERSEAS_PER_COUNTRY;
-    });
+    // 泰國片先保留最多 OVERSEAS_THAI_SLOTS 部
+    const thai: Movie[] = [];
+    const thaiRanked = thaiList.filter((m) => !exclude.has(m.id)).sort((a, b) => score(b) - score(a));
+    for (let i = 0; i < thaiRanked.length && thai.length < OVERSEAS_THAI_SLOTS; i += 5) {
+      for (const x of await mapLimit(thaiRanked.slice(i, i + 5), 5, check)) {
+        if (!x || thai.length >= OVERSEAS_THAI_SLOTS || ok.some((m) => m.id === x.movie.id)) continue;
+        if (x.series !== null && series.has(x.series)) continue;
+        if (x.series !== null) series.add(x.series);
+        thai.push(x.movie);
+      }
+    }
+    const count = new Map<string, number>([["TH", thai.length]]);
+    const picked = [
+      ...thai,
+      ...ok.filter((m) => {
+        const c = m.foreignRelease!.country;
+        const n = (count.get(c) ?? 0) + 1;
+        count.set(c, n);
+        return n <= OVERSEAS_PER_COUNTRY;
+      }),
+    ];
     for (const m of ok) if (picked.length < OVERSEAS_PER_YEAR && !picked.includes(m)) picked.push(m);
     return picked.slice(0, OVERSEAS_PER_YEAR);
   });

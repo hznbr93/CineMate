@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import type { SearchIntent } from "@/lib/types";
 
-const EXAMPLES = ["想看輕鬆的，兩小時內", "下雨天想看溫暖的日本動畫", "燒腦的科幻片", "跟另一半看的浪漫喜劇", "不要恐怖的韓國片", "90 年代的經典港片"];
+const EXAMPLES = ["想看輕鬆的，兩小時內", "下雨天想看溫暖的日本動畫", "燒腦的科幻片", "跟另一半看的浪漫喜劇", "不要恐怖的韓國片", "泰國恐怖片", "90 年代的經典港片"];
 const RECENT_KEY = "cinemate:recent-searches";
 
 function loadRecent(): string[] {

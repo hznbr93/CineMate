@@ -32,5 +32,6 @@ export const COUNTRY_NAMES: Record<string, string> = {
   JP: "日本",
   KR: "韓國",
   GB: "英國",
+  TH: "泰國",
   TW: "台灣",
 };

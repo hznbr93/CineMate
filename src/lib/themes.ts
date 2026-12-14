@@ -43,6 +43,7 @@ export const THEMES: Theme[] = [
   t("space", "🚀", "宇宙與未來", "科幻大片", "#1e3a8a", "#7c3aed", { genres: [878] }),
   t("anime", "🗾", "日本動畫", "吉卜力、新海誠…", "#ec4899", "#f59e0b", { genres: [16], languages: ["ja"] }),
   t("korea", "🔥", "韓影後勁", "韓國電影精選", "#dc2626", "#2563eb", { languages: ["ko"], excludeGenres: [99] }),
+  t("thai", "🐘", "泰國電影", "恐怖、愛情、搞笑都強", "#0891b2", "#a21caf", { languages: ["th"], excludeGenres: [99] }),
   t("action", "💥", "動作爽片", "腎上腺素飆升", "#ea580c", "#facc15", { genres: [28, 12] }),
   t("classic", "🏆", "影史經典", "2000 年以前的名作", "#a16207", "#78350f", { maxYear: 2000, excludeGenres: [99] }),
   t("short", "⏱️", "90 分鐘快看", "時間不多也能看完", "#10b981", "#3b82f6", { maxRuntime: 95 }),

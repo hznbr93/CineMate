@@ -26,6 +26,7 @@ const GENRE_WORDS: [RegExp, number[]][] = [
 const LANG_WORDS: [RegExp, string][] = [
   [/日本|日片|日影/, "ja"],
   [/韓國|韓片|韓影/, "ko"],
+  [/泰國|泰片|泰影/, "th"],
   [/台灣|台片|華語|(?<![韓美法泰英德中])國片/, "zh"],
   [/香港|港片/, "cn"],
   [/美國|好萊塢|歐美|英語/, "en"],
@@ -110,7 +111,7 @@ export function parseIntentRules(query: string): SearchIntent {
     .filter((w) => w.length >= 2 && w.length <= 8);
 
   const parts: string[] = [];
-  const LANG_NAMES: Record<string, string> = { ja: "日本", ko: "韓國", zh: "華語", cn: "粵語", en: "英語", fr: "法國" };
+  const LANG_NAMES: Record<string, string> = { ja: "日本", ko: "韓國", th: "泰國", zh: "華語", cn: "粵語", en: "英語", fr: "法國" };
   if (genres.length) parts.push([...new Set(genres)].map((g) => GENRES[g]).join("、"));
   if (excludeGenres.length) parts.push("不要" + [...new Set(excludeGenres)].map((g) => GENRES[g]).join("、"));
   if (maxRuntime) parts.push(`${maxRuntime} 分鐘內`);

@@ -5,7 +5,7 @@ import { COUNTRY_NAMES } from "@/lib/genres";
 import { actions, useStore } from "@/lib/store";
 import { RecCard } from "@/components/RecCard";
 
-const COUNTRIES = ["US", "JP", "KR", "GB"] as const;
+const COUNTRIES = ["US", "JP", "KR", "GB", "TH"] as const;
 
 function twNote(twDate?: string | null) {
   const today = new Date().toISOString().slice(0, 10);
@@ -67,7 +67,7 @@ export default function OverseasPage() {
     <div className="space-y-6">
       <section>
         <h1 className="font-display text-gradient text-3xl font-black md:text-4xl">海外好片雷達</h1>
-        <p className="mt-1 text-muted">近 20 年美國、日本、韓國、英國的口碑好片，台灣沒有上映紀錄，串流、租借、購買也都看不到。每年精選 10 部，依年份由新到舊排列。</p>
+        <p className="mt-1 text-muted">近 20 年美國、日本、韓國、英國、泰國的口碑好片，台灣沒有上映紀錄，串流、租借、購買也都看不到。每年精選 10 部，依年份由新到舊排列。</p>
         {demo && <p className="mt-2 text-xs text-muted">示範模式：上映日期與台灣上映狀態為示範資料。</p>}
       </section>
 

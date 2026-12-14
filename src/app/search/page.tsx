@@ -19,6 +19,7 @@ const LANGS = [
   { v: "zh,cn", label: "華語" },
   { v: "ja", label: "日本" },
   { v: "ko", label: "韓國" },
+  { v: "th", label: "泰國" },
   { v: "en", label: "英語" },
   { v: "fr,es,de,it", label: "歐洲" },
 ];
