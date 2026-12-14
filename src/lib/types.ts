@@ -96,9 +96,9 @@ export interface BoxOfficeItem {
   movie: Movie | null;
 }
 
-/** period：兩份快照相減的真正期間票房；newReleases：資料還不夠時，近期上映新片的累計票房 */
+/** period：兩份快照相減的真正期間票房；newReleases：資料還不夠時，近期上映新片的累計票房；allTime：歷年累計排行 */
 export interface BoxOfficeBoard {
-  mode: "period" | "newReleases";
+  mode: "period" | "newReleases" | "allTime";
   from: string;
   to: string;
   items: BoxOfficeItem[];

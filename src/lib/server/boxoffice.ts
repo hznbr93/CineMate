@@ -27,7 +27,10 @@ interface Row {
 interface Snapshot {
   end: string;
   rows: Row[];
+  /** 2016 年以來累計票房最高的片（歷年排行用） */
+  allTime: Row[];
 }
+const ALL_TIME_TOP = 20;
 
 // 資料檔約 3 MB，超過 Next 的 fetch 快取上限，自己在記憶體快取 6 小時
 let cache: { at: number; snap: Snapshot } | null = null;
@@ -40,15 +43,17 @@ async function fetchOfficial(): Promise<Snapshot> {
   const end = raw.End.slice(0, 10);
   // 只留近一年上映、可能還在戲院的片
   const since = new Date(Date.parse(end) - 365 * DAY_MS).toISOString().slice(0, 10);
-  const rows = raw.List.filter((x) => x.ReleaseDate.slice(0, 10) >= since).map((x) => ({
+  const toRow = (x: Raw["List"][number]): Row => ({
     name: x.Name.trim(),
     release_date: x.ReleaseDate.slice(0, 10),
     country: x.Country,
     total_amounts: x.TotalAmounts,
     total_tickets: x.TotalTickets,
     theater_count: x.TheaterCount,
-  }));
-  const snap = { end, rows };
+  });
+  const rows = raw.List.filter((x) => x.ReleaseDate.slice(0, 10) >= since).map(toRow);
+  const allTime = [...raw.List].sort((a, b) => b.TotalAmounts - a.TotalAmounts).slice(0, ALL_TIME_TOP).map(toRow);
+  const snap = { end, rows, allTime };
   cache = { at: Date.now(), snap };
   return snap;
 }
@@ -97,8 +102,8 @@ function earlierEnd(latest: string, daysBack: number): string | null {
 
 const addDays = (d: string, n: number) => new Date(Date.parse(d) + n * DAY_MS).toISOString().slice(0, 10);
 
-async function enrich(list: { row: Row; amount: number; tickets: number }[]): Promise<BoxOfficeItem[]> {
-  const top = list.slice(0, TOP);
+async function enrich(list: { row: Row; amount: number; tickets: number }[], n = TOP): Promise<BoxOfficeItem[]> {
+  const top = list.slice(0, n);
   const movies = await Promise.all(top.map((x) => findMovieByTitle(x.row.name, Number(x.row.release_date.slice(0, 4)))));
   return top.map((x, i) => ({
     rank: i + 1,
@@ -135,8 +140,14 @@ async function board(latest: Snapshot, daysBack: number, fallbackDays: number): 
   return { mode: "newReleases", from: since, to: latest.end, items: await enrich(list) };
 }
 
-export async function getBoxOffice(): Promise<{ week: BoxOfficeBoard; month: BoxOfficeBoard; updated: string }> {
+/** 歷年排行：官方累計票房直接排序（資料從 2016 年開始） */
+async function allTimeBoard(latest: Snapshot): Promise<BoxOfficeBoard> {
+  const list = latest.allTime.map((row) => ({ row, amount: row.total_amounts, tickets: row.total_tickets }));
+  return { mode: "allTime", from: "2016-01-01", to: latest.end, items: await enrich(list, ALL_TIME_TOP) };
+}
+
+export async function getBoxOffice(): Promise<{ week: BoxOfficeBoard; month: BoxOfficeBoard; allTime: BoxOfficeBoard; updated: string }> {
   const latest = await syncBoxOffice();
-  const [week, month] = await Promise.all([board(latest, 7, 14), board(latest, 28, 35)]);
-  return { week, month, updated: latest.end };
+  const [week, month, allTime] = await Promise.all([board(latest, 7, 14), board(latest, 28, 35), allTimeBoard(latest)]);
+  return { week, month, allTime, updated: latest.end };
 }

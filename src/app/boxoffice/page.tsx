@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { BoxOfficeBoard, BoxOfficeItem } from "@/lib/types";
 
-type Data = { week: BoxOfficeBoard; month: BoxOfficeBoard; updated: string };
+type Data = { week: BoxOfficeBoard; month: BoxOfficeBoard; allTime: BoxOfficeBoard; updated: string };
 
 /** 新台幣金額：1 億以上用「億」，其餘用「萬」 */
 function money(n: number) {
@@ -13,12 +13,14 @@ function money(n: number) {
   return n.toLocaleString("zh-TW");
 }
 const weeks = (b: BoxOfficeBoard) => Math.round((Date.parse(b.to) - Date.parse(b.from)) / 864e5 / 7);
-const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+/** 今年的片只顯示月/日，往年的片加上年份 */
+const md = (d: string) =>
+  `${d.slice(0, 4) === String(new Date().getFullYear()) ? "" : `${d.slice(0, 4)}/`}${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
 
 export default function BoxOfficePage() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<"week" | "month">("week");
+  const [tab, setTab] = useState<"week" | "month" | "allTime">("week");
 
   useEffect(() => {
     let cancelled = false;
@@ -53,6 +55,9 @@ export default function BoxOfficePage() {
         <button role="tab" aria-selected={tab === "month"} onClick={() => setTab("month")} className={chip(tab === "month")}>
           本月票房
         </button>
+        <button role="tab" aria-selected={tab === "allTime"} onClick={() => setTab("allTime")} className={chip(tab === "allTime")}>
+          歷年 Top 20
+        </button>
       </div>
 
       {!data && !error && <p className="py-10 text-center text-muted">正在讀取全國票房資料…</p>}
@@ -62,10 +67,17 @@ export default function BoxOfficePage() {
         <>
           <div className="space-y-2">
             <p className="text-sm text-muted">
-              {board.mode === "period"
-                ? `${board.from} ～ ${board.to}，${weeks(board) === 1 ? "單週" : `近 ${weeks(board)} 週`}全台票房`
-                : `${board.from} ～ ${board.to} 上映新片，上映至今的累計票房`}
+              {board.mode === "allTime"
+                ? `2016 年至 ${board.to}，全台累計票房最高的 20 部`
+                : board.mode === "period"
+                  ? `${board.from} ～ ${board.to}，${weeks(board) === 1 ? "單週" : `近 ${weeks(board)} 週`}全台票房`
+                  : `${board.from} ～ ${board.to} 上映新片，上映至今的累計票房`}
             </p>
+            {board.mode === "allTime" && (
+              <p role="note" className="rounded-xl border border-line px-4 py-2 text-xs text-muted">
+                官方全國票房統計從 2016 年才開始，更早上映的片（例如《阿凡達》2009、《賽德克・巴萊》2011）不在這份資料裡。同一部片重新上映時，官方會另外計算。
+              </p>
+            )}
             {board.mode === "newReleases" && (
               <p role="note" className="rounded-xl border border-line px-4 py-2 text-xs text-muted">
                 官方開放資料只公布「累計」票房，{tab === "week" ? "單週" : "單月"}票房要用前後幾週的資料相減才算得出來。本站從 2026 年 12 月起每週記錄，
