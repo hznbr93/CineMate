@@ -58,6 +58,8 @@ export interface TasteProfile {
   seen: number[];
   notInterested: number[];
   platforms: number[];
+  /** 想看（含口味建檔時按「有興趣」的片）：較弱的正向訊號 */
+  wants?: number[];
 }
 
 export type ThemeName = "cinema" | "daylight" | "retro" | "neon";

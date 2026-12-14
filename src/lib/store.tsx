@@ -145,6 +145,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       seen: state.seen,
       notInterested: state.notInterested,
       platforms: state.platforms,
+      wants: state.watchlist,
     }),
     [state],
   );

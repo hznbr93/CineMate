@@ -6,7 +6,8 @@ import { actions, useStore } from "@/lib/store";
 import { Poster } from "@/components/Poster";
 import { MovieMeta } from "@/components/MovieMeta";
 
-type Answer = "like" | "dislike" | "skip";
+/** 看過：喜歡／不喜歡；沒看過：有興趣／沒興趣／跳過 */
+type Answer = "like" | "dislike" | "skip" | "interested" | "uninterested";
 
 export default function Onboarding() {
   const router = useRouter();
@@ -42,27 +43,44 @@ export default function Onboarding() {
     setTimeout(next, 300);
   }
 
-  // 鍵盤操作：← 不喜歡、→ 喜歡、↓ 沒看過
+  // 鍵盤操作：← 不喜歡、→ 喜歡、↑ 有興趣、Backspace/X 沒興趣、↓ 跳過
   useEffect(() => {
     if (step !== "taste") return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowRight") answer("like");
-      if (e.key === "ArrowLeft") answer("dislike");
-      if (e.key === "ArrowDown") answer("skip");
+      const map: Record<string, Answer> = {
+        ArrowRight: "like",
+        ArrowLeft: "dislike",
+        ArrowUp: "interested",
+        ArrowDown: "skip",
+        Backspace: "uninterested",
+        x: "uninterested",
+        X: "uninterested",
+      };
+      const a = map[e.key];
+      if (!a) return;
+      e.preventDefault();
+      answer(a);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  const idsOf = (want: Answer) => Object.entries(answers).filter(([, a]) => a === want).map(([id]) => Number(id));
+
   function finish() {
-    const likes = Object.entries(answers).filter(([, a]) => a === "like").map(([id]) => Number(id));
-    const dislikes = Object.entries(answers).filter(([, a]) => a === "dislike").map(([id]) => Number(id));
+    const likes = idsOf("like");
+    const dislikes = idsOf("dislike");
+    const interested = idsOf("interested");
+    const uninterested = idsOf("uninterested");
     update((s) => ({
       ...s,
       onboarded: true,
       likes: [...new Set([...s.likes, ...likes])],
       dislikes: [...new Set([...s.dislikes, ...dislikes])],
       seen: [...new Set([...s.seen, ...likes, ...dislikes])],
+      // 有興趣 → 直接放進「想看」片單；沒興趣 → 之後不再推薦
+      watchlist: [...new Set([...s.watchlist, ...interested])],
+      notInterested: [...new Set([...s.notInterested, ...uninterested])],
     }));
     update(actions.platforms(picked));
     router.push("/");
@@ -99,12 +117,14 @@ export default function Onboarding() {
     );
   }
 
-  const liked = Object.values(answers).filter((a) => a === "like").length;
+  const liked = idsOf("like").length;
+  const wanted = idsOf("interested").length;
 
   return (
     <section className="mx-auto max-w-md">
       <p className="text-sm text-muted">步驟 1 / 2　口味快速建檔</p>
       <h1 className="font-display mt-1 text-3xl font-black">這些電影你<span className="text-gradient">喜歡</span>嗎？</h1>
+      <p className="mt-1 text-sm text-muted">看過就說喜不喜歡；沒看過也可以告訴我們有沒有興趣。</p>
       <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={movies.length} aria-valuenow={index}>
         <div className="bar-gradient h-full rounded-full transition-all duration-500" style={{ width: `${movies.length ? (index / movies.length) * 100 : 0}%` }} />
       </div>
@@ -118,6 +138,8 @@ export default function Onboarding() {
               <Poster movie={current} priority />
               {leaving === "like" && <span className="bounce-in absolute left-3 top-3 rotate-[-12deg] rounded-lg border-2 border-green-400 bg-black/50 px-3 py-1 text-lg font-black text-green-400">喜歡 👍</span>}
               {leaving === "dislike" && <span className="bounce-in absolute right-3 top-3 rotate-[12deg] rounded-lg border-2 border-red-400 bg-black/50 px-3 py-1 text-lg font-black text-red-400">不喜歡 👎</span>}
+              {leaving === "interested" && <span className="bounce-in absolute left-1/2 top-3 -translate-x-1/2 rounded-lg border-2 border-accent bg-black/50 px-3 py-1 text-lg font-black text-accent">有興趣 ✨</span>}
+              {leaving === "uninterested" && <span className="bounce-in absolute left-1/2 top-3 -translate-x-1/2 rounded-lg border-2 border-zinc-400 bg-black/50 px-3 py-1 text-lg font-black text-zinc-300">沒興趣 💤</span>}
             </div>
             {current.tag && (
               <p className="mt-4 text-center">
@@ -129,19 +151,29 @@ export default function Onboarding() {
               <MovieMeta movie={current} />
             </div>
           </div>
-          <div className="mt-6 grid grid-cols-3 gap-3">
+          <p className="mt-6 text-xs font-semibold tracking-wider text-muted">看過的話</p>
+          <div className="mt-1.5 grid grid-cols-2 gap-3">
             <button onClick={() => answer("dislike")} className="press glass rounded-full py-3 hover:border-red-400">
               👎 不喜歡
-            </button>
-            <button onClick={() => answer("skip")} className="press glass rounded-full py-3 text-muted">
-              沒看過
             </button>
             <button onClick={() => answer("like")} className="btn-glow rounded-full py-3">
               👍 喜歡
             </button>
           </div>
+          <p className="mt-4 text-xs font-semibold tracking-wider text-muted">沒看過的話</p>
+          <div className="mt-1.5 grid grid-cols-3 gap-3">
+            <button onClick={() => answer("uninterested")} className="press glass rounded-full py-3 text-muted hover:border-zinc-400">
+              💤 沒興趣
+            </button>
+            <button onClick={() => answer("skip")} className="press glass rounded-full py-3 text-muted">
+              跳過
+            </button>
+            <button onClick={() => answer("interested")} className="press glass rounded-full border-accent/60 py-3 text-accent hover:bg-accent/10">
+              ✨ 有興趣
+            </button>
+          </div>
           <p className="mt-3 text-center text-xs text-muted">
-            {index + 1} / {movies.length}　鍵盤：← 不喜歡　↓ 沒看過　→ 喜歡
+            {index + 1} / {movies.length}　鍵盤：← 不喜歡　→ 喜歡　↑ 有興趣　X 沒興趣　↓ 跳過
           </p>
         </div>
       )}
@@ -150,8 +182,14 @@ export default function Onboarding() {
         <div className="mt-10 text-center">
           <p className="text-lg">
             你喜歡其中 <strong className="text-accent">{liked}</strong> 部
+            {wanted > 0 && (
+              <>
+                ，對 <strong className="text-accent">{wanted}</strong> 部有興趣
+              </>
+            )}
           </p>
-          {liked === 0 && <p className="mt-2 text-sm text-muted">沒有喜歡的也沒關係，我們會先推薦口碑最好的片，再從你的評分慢慢學習。</p>}
+          {wanted > 0 && <p className="mt-2 text-sm text-muted">有興趣的片已經幫你放進「片單 → 想看」。</p>}
+          {liked === 0 && wanted === 0 && <p className="mt-2 text-sm text-muted">沒有喜歡的也沒關係，我們會先推薦口碑最好的片，再從你的評分慢慢學習。</p>}
           <button onClick={() => setStep("platforms")} className="btn-glow mt-6 w-full rounded-full py-3">
             下一步：選擇平台
           </button>

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getMovies, getPool, discover, isDemoMode } from "@/lib/tmdb";
-import { recommend } from "@/lib/recommend";
+import { recommend, tasteIds } from "@/lib/recommend";
 import type { Movie, SearchIntent, TasteProfile } from "@/lib/types";
 
 interface Body {
@@ -11,16 +11,13 @@ interface Body {
   count?: number;
 }
 
-const knownIds = (p: TasteProfile) =>
-  [...new Set([...p.likes, ...p.dislikes, ...Object.keys(p.ratings).map(Number)])].slice(0, 40);
-
 export async function POST(req: Request) {
   const { profile, intent = null, batch = 0, count: rawCount = 5 } = (await req.json()) as Body;
   const count = Math.min(20, Math.max(1, Math.floor(rawCount)));
 
   const [pool, known, extra] = await Promise.all([
     getPool(),
-    getMovies(knownIds(profile)),
+    getMovies(tasteIds(profile)),
     intent ? discover(intent) : Promise.resolve([] as Movie[]),
   ]);
   let candidates = dedupe([...extra, ...pool]);

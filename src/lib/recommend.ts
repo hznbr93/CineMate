@@ -69,8 +69,16 @@ export interface RecommendInput {
   ignorePlatforms?: boolean;
 }
 
+/** 需要抓詳細資料來建立口味的電影 id（明確喜好優先） */
+export function tasteIds(p: TasteProfile, max = 40): number[] {
+  return [...new Set([...p.likes, ...p.dislikes, ...Object.keys(p.ratings).map(Number), ...(p.wants ?? []), ...p.notInterested])].slice(0, max);
+}
+
 export function buildTaste(known: Movie[], profile: TasteProfile): { vec: Vec; weights: Map<number, number> } {
   const weights = new Map<number, number>();
+  // 「有興趣／沒興趣」沒看過，只算弱訊號；看過的明確評價會覆蓋
+  for (const id of profile.wants ?? []) weights.set(id, 0.4);
+  for (const id of profile.notInterested) weights.set(id, -0.4);
   for (const id of profile.likes) weights.set(id, 1);
   for (const id of profile.dislikes) weights.set(id, -1);
   for (const [id, r] of Object.entries(profile.ratings)) weights.set(Number(id), (r - 3) / 2);
@@ -86,6 +94,8 @@ export function buildTaste(known: Movie[], profile: TasteProfile): { vec: Vec; w
 
 function reasonFor(m: Movie, known: Movie[], weights: Map<number, number>, intent: SearchIntent | null): string {
   const fv = features(m);
+  // 權重 0.4 代表只是「想看」，不是看過喜歡
+  const how = (k: Movie) => (weights.get(k.id) === 0.4 ? "想看" : "喜歡");
   // 喜歡的片依相似度排序，逐一找出最具體的共同點（導演 > 演員 > 類型）
   const ranked = known
     .filter((k) => (weights.get(k.id) ?? 0) > 0)
@@ -96,17 +106,17 @@ function reasonFor(m: Movie, known: Movie[], weights: Map<number, number>, inten
 
   for (const { k } of ranked) {
     const director = m.directors?.find((d) => k.directors?.includes(d));
-    if (director) return `${prefix}因為你喜歡《${k.title}》，這部同樣出自 ${director} 之手`;
+    if (director) return `${prefix}因為你${how(k)}《${k.title}》，這部同樣出自 ${director} 之手`;
   }
   for (const { k } of ranked) {
     const actor = m.cast?.slice(0, 5).find((c) => k.cast?.slice(0, 5).includes(c));
-    if (actor) return `${prefix}你喜歡的《${k.title}》主演 ${actor} 也在這部`;
+    if (actor) return `${prefix}你${how(k)}的《${k.title}》主演 ${actor} 也在這部`;
   }
   for (const { k } of ranked.slice(0, 3)) {
     const shared = genreNames(m.genres.filter((g) => k.genres.includes(g)), 2);
-    if (shared.length) return `${prefix}和你喜歡的《${k.title}》一樣是${shared.join("、")}片`;
+    if (shared.length) return `${prefix}和你${how(k)}的《${k.title}》一樣是${shared.join("、")}片`;
   }
-  if (ranked[0] && ranked[0].sim > 0.15) return `${prefix}風格和你喜歡的《${ranked[0].k.title}》相近`;
+  if (ranked[0] && ranked[0].sim > 0.15) return `${prefix}風格和你${how(ranked[0].k)}的《${ranked[0].k.title}》相近`;
 
   const g = genreNames(m.genres, 2).join("、") || "電影";
   if (freshness(m) >= 1) return `${prefix}近期的熱門${g}片，評分 ${m.rating.toFixed(1)}`;
@@ -114,7 +124,7 @@ function reasonFor(m: Movie, known: Movie[], weights: Map<number, number>, inten
 }
 
 export function recommend({ pool, known, profile, intent = null, count = 5, batch = 0, ignorePlatforms = false }: RecommendInput): Recommendation[] {
-  const exclude = new Set([...profile.seen, ...profile.notInterested, ...profile.likes, ...profile.dislikes, ...Object.keys(profile.ratings).map(Number)]);
+  const exclude = new Set([...profile.seen, ...profile.notInterested, ...(profile.wants ?? []), ...profile.likes, ...profile.dislikes, ...Object.keys(profile.ratings).map(Number)]);
   const { vec, weights } = buildTaste(known, profile);
   const platforms = new Set(profile.platforms);
 
