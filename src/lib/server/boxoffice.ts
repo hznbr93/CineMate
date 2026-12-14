@@ -243,10 +243,23 @@ async function allTimeBoard(latest: Snapshot): Promise<BoxOfficeBoard> {
   return { mode: "allTime", by: "amount", from: "2016-01-01", to: latest.end, items: await enrich(list, ALL_TIME_TOP) };
 }
 
-export async function getBoxOffice(): Promise<{ week: BoxOfficeBoard; month: BoxOfficeBoard; allTime: BoxOfficeBoard; updated: string }> {
+/** 已匯入官方月票房的月份（YYYY-MM），由舊到新 */
+export function importedMonths(): string[] {
+  return IMPORTED_PERIODS.filter((p) => p.kind === "month")
+    .map((p) => p.from.slice(0, 7))
+    .sort();
+}
+
+/** 指定月份（YYYY-MM）的官方月票房前 10 名；沒有匯入那個月就回傳 null */
+export async function getMonthBoard(key: string): Promise<BoxOfficeBoard | null> {
+  const p = IMPORTED_PERIODS.find((x) => x.kind === "month" && x.from.slice(0, 7) === key);
+  return p ? importedBoard(p) : null;
+}
+
+export async function getBoxOffice(): Promise<{ week: BoxOfficeBoard; month: BoxOfficeBoard; allTime: BoxOfficeBoard; months: string[]; updated: string }> {
   const latest = await syncBoxOffice();
   const [week, month, allTime] = await Promise.all([weekBoard(latest), monthBoard(latest), allTimeBoard(latest)]);
-  return { week, month, allTime, updated: latest.end };
+  return { week, month, allTime, months: importedMonths(), updated: latest.end };
 }
 
 /**

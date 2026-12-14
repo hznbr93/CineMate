@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import type { BoxOfficeBoard, BoxOfficeItem } from "@/lib/types";
 import { MascotMessage } from "@/components/MascotLoading";
 
-type Data = { week: BoxOfficeBoard; month: BoxOfficeBoard; allTime: BoxOfficeBoard; updated: string };
+type Data = { week: BoxOfficeBoard; month: BoxOfficeBoard; allTime: BoxOfficeBoard; months: string[]; updated: string };
 
 /** 新台幣金額：1 億以上用「億」，其餘用「萬」 */
 function money(n: number) {
@@ -24,6 +24,10 @@ export default function BoxOfficePage() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"week" | "month" | "allTime">("week");
+  /** 使用者在下拉選單選的月份（YYYY-MM）；null＝預設最新一個月 */
+  const [pick, setPick] = useState<string | null>(null);
+  /** 已抓過的月份榜單快取，切回來不必重抓 */
+  const [months, setMonths] = useState<Record<string, BoxOfficeBoard | { error: string }>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -40,7 +44,27 @@ export default function BoxOfficePage() {
     };
   }, []);
 
-  const board = data?.[tab];
+  // 預設月份：主 API 給的當月榜（官方匯入資料時就是那個月），否則用最新匯入的月份
+  const defaultKey = data ? (data.month.source === "imported" ? data.month.from.slice(0, 7) : data.months.at(-1) ?? null) : null;
+  const monthKey = pick ?? defaultKey;
+  const year = monthKey?.slice(0, 4) ?? "";
+  const monthOptions = data?.months.filter((k) => k.startsWith(year)) ?? [];
+  const picked = monthKey ? months[monthKey] : undefined;
+  const monthError = picked && "error" in picked ? picked.error : null;
+  const monthBoard = picked && !("error" in picked) ? picked : monthKey === defaultKey ? data?.month : undefined;
+
+  function chooseMonth(key: string) {
+    setPick(key);
+    if (months[key] || key === defaultKey) return;
+    fetch(`/api/boxoffice?month=${key}`)
+      .then(async (r) => {
+        const d = await r.json();
+        setMonths((m) => ({ ...m, [key]: r.ok ? d : { error: d.error ?? "暫時拿不到這個月的票房資料。" } }));
+      })
+      .catch(() => setMonths((m) => ({ ...m, [key]: { error: "暫時拿不到這個月的票房資料，請檢查網路後再試。" } })));
+  }
+
+  const board = tab === "month" ? monthBoard : data?.[tab];
   const value = (x: BoxOfficeItem) => (board?.by === "tickets" ? x.tickets : x.amount);
   const max = Math.max(1, ...(board?.items.map(value) ?? [1]));
   const chip = (on: boolean) => `press rounded-full border px-4 py-1.5 text-sm ${on ? "bounce-in btn-glow border-transparent" : "border-line text-muted"}`;
@@ -57,15 +81,36 @@ export default function BoxOfficePage() {
           當週十大電影
         </button>
         <button role="tab" aria-selected={tab === "month"} onClick={() => setTab("month")} className={chip(tab === "month")}>
-          {data?.month.month ? `${CN_MONTH[data.month.month]}月十大電影` : "當月十大電影"}
+          {year || "2026"}每月十大電影
         </button>
         <button role="tab" aria-selected={tab === "allTime"} onClick={() => setTab("allTime")} className={chip(tab === "allTime")}>
           歷年 Top 50
         </button>
       </div>
 
+      {data && tab === "month" && monthOptions.length > 0 && (
+        <label className="flex items-center gap-2 text-sm">
+          <span className="text-muted">選擇月份</span>
+          <select
+            value={monthKey ?? ""}
+            onChange={(e) => chooseMonth(e.target.value)}
+            className="rounded-full border border-line bg-surface-2 px-4 py-1.5 font-bold focus:border-accent focus:outline-none"
+          >
+            {monthOptions.map((k) => (
+              <option key={k} value={k}>
+                {CN_MONTH[Number(k.slice(5, 7))]}月
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
       {!data && !error && <MascotMessage text="小影正在統計全國票房…" loading />}
       {error && <MascotMessage mood="sad" text={error} />}
+      {data && tab === "month" && !monthBoard && !monthError && (
+        <MascotMessage text={`小影正在翻${CN_MONTH[Number(monthKey?.slice(5, 7) ?? 0)]}月的票房紀錄…`} loading />
+      )}
+      {data && tab === "month" && monthError && <MascotMessage mood="sad" text={monthError} />}
 
       {board && (
         <>

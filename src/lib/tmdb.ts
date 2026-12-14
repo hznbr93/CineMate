@@ -280,7 +280,7 @@ export async function findMovieByTitle(title: string, year: number): Promise<Mov
   title = title.replace(/[（(][^）)]*[）)]/g, " ").replace(/\s+/g, " ").trim();
   // 前兩個是完整片名（可當「同名」比對），後兩個是截短的片名（只用來找、不算同名）
   title = title.replace(/爲/g, "為");
-  const full = [title, title.replace(/劇場版|電影版|數位修復版|\d+週年|特別版|加長版|導演版|[24]K\S*版|重映版?/g, " ").replace(/\s+/g, " ").trim()];
+  const full = [title, title.replace(/劇場版|電影版|數位修復版|\d+週年|特別版|加長版|導演版|[24]K\S*版|(?:加碼)?重映版?/g, " ").replace(/\s+/g, " ").trim()];
   // 完整片名可以只有一個字（例如《逃》），截短的片名至少兩個字
   const queries = [...full, title.split(/[：:]/)[0].trim(), title.split(/\s+/)[0].trim()].filter(
     (q, i, a) => q.length >= (i < full.length ? 1 : 2) && a.indexOf(q) === i,
