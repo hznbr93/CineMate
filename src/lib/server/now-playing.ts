@@ -1,9 +1,14 @@
 import "server-only";
 import { findMovieByTitle, getNowPlaying } from "@/lib/tmdb";
 import { latestWeekTitles, officialRuns } from "./boxoffice";
+import { getFirstRuns } from "./atmovies";
 import type { Movie } from "@/lib/types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** 院線清單只留台灣上映日在這幾天內的片 */
+const WINDOW_DAYS = 60;
+const taipeiToday = () => new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+const windowStart = () => new Date(Date.parse(taipeiToday()) - WINDOW_DAYS * DAY_MS).toISOString().slice(0, 10);
 /** 官方週票房前幾名裡，TMDB 上映清單沒收錄的片要補進來 */
 const BOX_OFFICE_TOP = 40;
 
@@ -54,12 +59,53 @@ function bestOfficial<T extends { name: string }>(m: Movie, rows: T[]): T | unde
 }
 
 /**
- * 現在台灣戲院上映中的片。
+ * 現在台灣戲院上映中的片：以開眼電影網「本期首輪」為準，只留兩個月內上映的。
+ * 開眼讀不到時改用 TMDB：
  * 1. TMDB「上映中」清單會留著已經下檔的片（約 6 週內上映的都算），所以對照官方最新一週的全國票房：
  *    那一週之前就上映、那一週卻沒有票房的片，視為已下檔。那一週之後才上映的新片還沒有票房資料，照 TMDB 保留。
  * 2. TMDB 清單也會漏片（例如長映的片、重映的老片），官方週票房前 40 名裡沒收錄的補進來。
  */
 export async function getShowingNow(): Promise<{ movies: Movie[]; demo: boolean }> {
+  const fromAtmovies = await showingFromAtmovies().catch(() => null);
+  if (fromAtmovies) return { movies: fromAtmovies, demo: false };
+  const res = await showingFromTmdb();
+  if (res.demo) return res;
+  const start = windowStart();
+  return { ...res, movies: res.movies.filter((m) => !m.twRelease || m.twRelease.date >= start) };
+}
+
+/**
+ * 主要來源：開眼電影網「本期首輪」，只留兩個月內上映、已經上映的片，再用片名對應 TMDB（海報、簡介、評分）。
+ * 同一部片的不同版本（例如數位版、IMAX）對到同一個 TMDB 編號時只留一筆。
+ */
+async function showingFromAtmovies(): Promise<Movie[] | null> {
+  const today = taipeiToday();
+  const start = windowStart();
+  const list = (await getFirstRuns()).filter((x) => x.date >= start && x.date <= today);
+  if (!list.length) return null;
+  const found = await Promise.all(list.map((x) => findMovieByTitle(x.name, Number(x.date.slice(0, 4))).catch(() => null)));
+  const seen = new Set<number>();
+  const out: Movie[] = [];
+  found.forEach((m, i) => {
+    if (!m || seen.has(m.id)) return;
+    seen.add(m.id);
+    const x = list[i];
+    // 開眼的上映日是台灣首次上映日（老片重映會沿用舊日期，已被兩個月的限制排除），
+    // 所以只有片名註明重映／修復、台灣以前上映過，或 10 年以上的老片才算重映
+    const rerelease =
+      /重映|修復/.test(x.name) ||
+      (!!m.twFirst && Date.parse(x.date) - Date.parse(m.twFirst) > 365 * DAY_MS) ||
+      (!!m.year && m.year <= Number(x.date.slice(0, 4)) - 10);
+    // 片名用開眼的台灣上映片名（TMDB 有些只有簡體或原文片名）
+    out.push({ ...m, title: x.name, twRelease: { date: x.date, rerelease } });
+  });
+  const missed = list.filter((_, i) => !found[i]).map((x) => x.name);
+  if (missed.length) console.warn(`院線：TMDB 找不到 ${missed.length} 部：${missed.join("、")}`);
+  return out.length ? out : null;
+}
+
+/** 備用來源（開眼讀不到時）：TMDB「上映中」對照官方週票房 */
+async function showingFromTmdb(): Promise<{ movies: Movie[]; demo: boolean }> {
   const res = await getNowPlaying();
   if (res.demo) return res;
   const week = await latestWeekTitles().catch(() => null);

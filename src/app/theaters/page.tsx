@@ -58,6 +58,13 @@ export default function TheatersPage() {
       <section>
         <h1 className="font-display text-gradient text-3xl font-black md:text-4xl">院線雷達</h1>
         <p className="mt-1 text-muted">現在台灣戲院上映中的片，依你的口味排序；場次與訂票請到影城官網。</p>
+        <p className="mt-1 text-xs text-muted">
+          只列兩個月內在台灣上映的首輪片。上映清單與台灣上映日來自
+          <a href="https://www.atmovies.com.tw/movie/now/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+            開眼電影網「本期首輪」
+          </a>
+          。
+        </p>
         {demo && <p className="mt-2 text-xs text-muted">示範模式：上映清單為示範資料。</p>}
       </section>
 
