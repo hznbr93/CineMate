@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Provider, ThemeName } from "@/lib/types";
 import { actions, useStore } from "@/lib/store";
-import { getSupabase } from "@/lib/supabase";
+import { SYNC_LABEL } from "@/components/AccountButton";
 import { CITIES } from "@/data/cinemas";
 
 const THEMES: { id: ThemeName; name: string; desc: string }[] = [
@@ -25,7 +25,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default function SettingsPage() {
   const router = useRouter();
-  const { state, ready, update, reset, session, cloud } = useStore();
+  const { state, ready, update, reset, session, cloud, sync, signOut } = useStore();
   const [providers, setProviders] = useState<Provider[]>([]);
 
   useEffect(() => {
@@ -76,9 +76,13 @@ export default function SettingsPage() {
         ) : session ? (
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-sm">
-              已登入：<span className="font-bold">{session.user.email}</span>，資料會自動同步到雲端。
+              已登入：<span className="font-bold">{session.user.email}</span>
+              <span className={`ml-2 text-xs ${sync === "error" ? "text-red-400" : sync === "synced" ? "text-emerald-400" : "text-amber-400"}`}>● {SYNC_LABEL[sync]}</span>
             </p>
-            <button onClick={() => getSupabase()?.auth.signOut()} className="rounded-full border border-line px-4 py-1.5 text-sm">
+            <Link href="/login" className="press rounded-full border border-line px-4 py-1.5 text-sm hover:border-accent">
+              帳號
+            </Link>
+            <button onClick={() => signOut()} className="press rounded-full border border-line px-4 py-1.5 text-sm hover:border-red-400">
               登出
             </button>
           </div>

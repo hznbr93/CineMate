@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AccountButton } from "./AccountButton";
 
 const LINKS = [
   { href: "/", label: "今晚", icon: "★" },
@@ -46,6 +47,9 @@ function NavView({ path }: { path: string | null }) {
               </Link>
             ))}
           </nav>
+          <div className="ml-auto md:ml-0">
+            <AccountButton />
+          </div>
         </div>
       </header>
       <nav

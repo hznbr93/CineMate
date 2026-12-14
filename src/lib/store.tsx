@@ -5,6 +5,11 @@ import type { TasteProfile, ThemeName, UserState } from "./types";
 import { getSupabase } from "./supabase";
 
 const KEY = "cinemate:v1";
+/** 本機資料屬於哪個帳號（沒有代表訪客資料） */
+const OWNER_KEY = "cinemate:owner";
+
+/** local：未登入；syncing：同步中；synced：已同步；error：同步失敗（資料仍在本機） */
+export type SyncStatus = "local" | "syncing" | "synced" | "error";
 
 export const EMPTY_STATE: UserState = {
   version: 1,
@@ -27,6 +32,8 @@ interface Store {
   ready: boolean;
   session: Session | null;
   cloud: boolean;
+  sync: SyncStatus;
+  signOut: () => Promise<void>;
   update: (fn: (s: UserState) => UserState) => void;
   reset: () => void;
   profile: TasteProfile;
@@ -55,6 +62,34 @@ export const actions = {
   city: (city: string | null) => (s: UserState) => ({ ...s, city }),
 };
 
+const union = (a: number[], b: number[]) => [...new Set([...a, ...b])];
+
+/**
+ * 訪客資料與雲端帳號資料合併：清單取聯集，衝突時以較新的那份為準。
+ * 例：在新裝置先用訪客身分建檔，再登入舊帳號，兩邊的喜好都會保留。
+ */
+export function mergeStates(remote: UserState, local: UserState): UserState {
+  const [older, newer] = remote.updatedAt > local.updatedAt ? [local, remote] : [remote, local];
+  const likes = union(older.likes, newer.likes).filter((id) => !newer.dislikes.includes(id));
+  const dislikes = union(older.dislikes, newer.dislikes).filter((id) => !newer.likes.includes(id));
+  const ratings = { ...older.ratings, ...newer.ratings };
+  const seen = union(older.seen, newer.seen);
+  return {
+    ...older,
+    ...newer,
+    onboarded: older.onboarded || newer.onboarded,
+    likes,
+    dislikes,
+    ratings,
+    seen,
+    notInterested: union(older.notInterested, newer.notInterested),
+    watchlist: union(older.watchlist, newer.watchlist).filter((id) => !seen.includes(id) && !(String(id) in ratings)),
+    notify: union(older.notify, newer.notify),
+    platforms: newer.platforms.length ? newer.platforms : older.platforms,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 function loadLocal(): UserState {
   try {
     const raw = localStorage.getItem(KEY);
@@ -66,46 +101,75 @@ function loadLocal(): UserState {
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<UserState>(EMPTY_STATE);
-  const [ready, setReady] = useState(false);
+  const [localReady, setLocalReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const supabase = getSupabase();
+  const [authChecked, setAuthChecked] = useState(!supabase);
+  /** 已完成雲端載入的帳號 id；在這之前先不判斷是否需要建檔，避免登入後被誤導去建檔頁 */
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const [sync, setSync] = useState<SyncStatus>("local");
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const userId = session?.user.id ?? null;
 
   // 讀取本機資料（localStorage 只能在瀏覽器讀，需在掛載後同步一次，避免 SSR hydration 不一致）
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setState(loadLocal());
-    setReady(true);
+    setLocalReady(true);
   }, []);
 
   // 登入狀態
   useEffect(() => {
     if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      setAuthChecked(true);
+    });
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, [supabase]);
 
-  // 登入後從雲端載入；雲端較新就用雲端，否則把本機資料上傳
+  // 登入後載入雲端資料並與本機資料整合
   useEffect(() => {
-    if (!supabase || !session) return;
+    if (!supabase || !userId) return;
     let cancelled = false;
     (async () => {
-      const { data } = await supabase.from("profiles").select("state").eq("id", session.user.id).maybeSingle();
+      setSync("syncing");
+      const { data, error } = await supabase.from("profiles").select("state").eq("id", userId).maybeSingle();
       if (cancelled) return;
-      const remote = data?.state as UserState | undefined;
-      const local = loadLocal();
-      if (remote && remote.updatedAt > local.updatedAt) {
-        setState({ ...EMPTY_STATE, ...remote });
-        localStorage.setItem(KEY, JSON.stringify(remote));
-      } else if (local.onboarded) {
-        await supabase.from("profiles").upsert({ id: session.user.id, state: local, updated_at: local.updatedAt });
+      if (error) {
+        setSync("error");
+        setLoadedFor(userId);
+        return;
       }
+      const remote = data?.state ? ({ ...EMPTY_STATE, ...(data.state as UserState) } as UserState) : null;
+      const local = loadLocal();
+      const owner = localStorage.getItem(OWNER_KEY);
+      let next: UserState;
+      if (owner && owner !== userId) {
+        // 本機是另一個帳號留下的資料：不能上傳到這個帳號
+        next = remote ?? { ...EMPTY_STATE, theme: local.theme };
+      } else if (owner === userId) {
+        // 同一個帳號：誰新用誰（可能在離線時改過）
+        next = remote && remote.updatedAt > local.updatedAt ? remote : local;
+      } else {
+        // 訪客資料第一次遇到這個帳號：合併
+        next = remote ? mergeStates(remote, local) : local;
+      }
+      localStorage.setItem(KEY, JSON.stringify(next));
+      localStorage.setItem(OWNER_KEY, userId);
+      setState(next);
+      setLoadedFor(userId);
+      if (next !== remote && (next.onboarded || remote)) {
+        const { error: upErr } = await supabase.from("profiles").upsert({ id: userId, state: next, updated_at: next.updatedAt });
+        if (cancelled) return;
+        setSync(upErr ? "error" : "synced");
+      } else setSync("synced");
     })();
     return () => {
       cancelled = true;
     };
-  }, [supabase, session]);
+  }, [supabase, userId]);
 
   // 主題
   useEffect(() => {
@@ -115,14 +179,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const persist = useCallback(
     (next: UserState) => {
       localStorage.setItem(KEY, JSON.stringify(next));
-      if (!supabase || !session) return;
+      if (!supabase || !userId) return;
       if (saveTimer.current) clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(() => {
-        supabase.from("profiles").upsert({ id: session.user.id, state: next, updated_at: next.updatedAt });
+      setSync("syncing");
+      saveTimer.current = setTimeout(async () => {
+        const { error } = await supabase.from("profiles").upsert({ id: userId, state: next, updated_at: next.updatedAt });
+        setSync(error ? "error" : "synced");
       }, 600);
     },
-    [supabase, session],
+    [supabase, userId],
   );
+
+  /** 登出：清掉這台裝置上的個人資料（保留外觀主題），雲端資料不受影響 */
+  const signOut = useCallback(async () => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    await supabase?.auth.signOut();
+    const cleared = { ...EMPTY_STATE, theme: state.theme };
+    localStorage.setItem(KEY, JSON.stringify(cleared));
+    localStorage.removeItem(OWNER_KEY);
+    setState(cleared);
+    setLoadedFor(null);
+    setSync("local");
+  }, [supabase, state.theme]);
+
+  const ready = localReady && authChecked && (!userId || loadedFor === userId);
 
   const update = useCallback(
     (fn: (s: UserState) => UserState) => {
@@ -151,7 +231,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <Ctx.Provider value={{ state, ready, session, cloud: !!supabase, update, reset, profile }}>
+    <Ctx.Provider value={{ state, ready, session, cloud: !!supabase, sync: userId ? sync : "local", signOut, update, reset, profile }}>
       {children}
     </Ctx.Provider>
   );
