@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { getDb } from "./db";
 
 const scryptAsync = promisify(scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
@@ -115,10 +115,24 @@ export async function startSession(userId: string) {
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    // 依實際連線決定：經 Cloudflare 通道是 HTTPS（加 Secure），同 Wi-Fi 用 IP 連線是 HTTP（不能加，否則登不進去）
+    secure: await isHttps(),
     path: "/",
     expires,
   });
+}
+
+/** 這次請求是不是 HTTPS（Cloudflare 等反向代理會帶 x-forwarded-proto） */
+async function isHttps(): Promise<boolean> {
+  const h = await headers();
+  const proto = h.get("x-forwarded-proto")?.split(",")[0].trim();
+  return proto === "https";
+}
+
+/** 請求者的 IP（經 Cloudflare 時用它提供的真實 IP） */
+export async function clientIp(): Promise<string> {
+  const h = await headers();
+  return h.get("cf-connecting-ip") ?? h.get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
 }
 
 export async function endSession() {
