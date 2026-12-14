@@ -8,6 +8,7 @@ import { useStore } from "@/lib/store";
 import { MoodSearch } from "@/components/MoodSearch";
 import { RecCard } from "@/components/RecCard";
 import { MovieTile, TileGrid } from "@/components/MovieTile";
+import { MascotMessage } from "@/components/MascotLoading";
 
 const GENRE_EMOJI: Record<number, string> = {
   28: "💥", 12: "🗺️", 16: "🎨", 35: "😂", 80: "🕵️", 99: "🌍", 18: "🎭", 10751: "👨‍👩‍👧", 14: "🧙",
@@ -256,8 +257,8 @@ export default function SearchPage() {
                 </div>
               )}
 
-              {!recs && <p className="py-10 text-center text-muted">正在找符合的片…</p>}
-              {recs && recs.length === 0 && <p className="py-10 text-center text-muted">沒有符合的片，換個說法或主題試試看。</p>}
+              {!recs && <MascotMessage text="小影正在找符合的片…" loading />}
+              {recs && recs.length === 0 && <MascotMessage mood="sad" text="沒有符合的片，換個說法或主題試試看。" />}
               {recs && recs.length > 0 && (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -372,7 +373,7 @@ export default function SearchPage() {
               ))}
             </TileGrid>
           )}
-          {!loading && results.length === 0 && <p className="py-10 text-center text-muted">找不到符合的電影，放寬一點條件試試看。</p>}
+          {!loading && results.length === 0 && <MascotMessage mood="sad" text="找不到符合的電影，放寬一點條件試試看。" />}
           {found && results.length > 0 && (
             <div className={`transition-opacity ${loading ? "opacity-50" : ""}`}>
               <TileGrid>

@@ -6,6 +6,8 @@ import { useStore } from "@/lib/store";
 import { RecCard } from "@/components/RecCard";
 import { MoodSearch } from "@/components/MoodSearch";
 import { SkeletonCards } from "@/components/Skeleton";
+import { MascotMessage } from "@/components/MascotLoading";
+import { Mascot } from "@/components/Mascot";
 
 export default function Home() {
   const router = useRouter();
@@ -47,7 +49,7 @@ export default function Home() {
     };
   }, [ready, state.onboarded, batch, intent, requestKey]);
 
-  if (!ready || !state.onboarded) return <p className="py-20 text-center text-muted">載入中…</p>;
+  if (!ready || !state.onboarded) return <MascotMessage text="小影正在準備中…" loading className="py-20" />;
 
   const hour = new Date().getHours();
   const greeting = hour < 5 ? "夜深了" : hour < 11 ? "早安" : hour < 18 ? "午安" : "晚安";
@@ -55,12 +57,13 @@ export default function Home() {
   return (
     <div>
       <section className="glass spotlight relative mb-6 overflow-hidden rounded-[calc(var(--radius)*1.5)] px-5 py-7 md:px-8 md:py-10">
-        <div aria-hidden className="pointer-events-none absolute inset-y-0 right-4 hidden items-center gap-4 text-4xl md:flex">
-          <span className="float">🎬</span>
-          <span className="float" style={{ animationDelay: "-2s" }}>🍿</span>
-          <span className="float" style={{ animationDelay: "-4s" }}>✨</span>
+        <div aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center gap-2 md:right-8 md:gap-4">
+          <span className="float hidden text-3xl md:inline">🎬</span>
+          <span className="float hidden text-3xl md:inline" style={{ animationDelay: "-3s" }}>✨</span>
+          <Mascot mood={hour >= 18 || hour < 5 ? "cheer" : "wave"} size={110} className="hidden sm:block" label="" />
+          <Mascot mood={hour >= 18 || hour < 5 ? "cheer" : "wave"} size={64} className="opacity-90 sm:hidden" label="" />
         </div>
-        <p className="text-sm text-muted">{greeting}，今天想看什麼？</p>
+        <p className="text-sm text-muted">{greeting}！小影問你：今天想看什麼？</p>
         <h1 className="font-display mt-2 text-4xl font-black tracking-tight md:text-5xl">
           今晚推薦 <span className="text-gradient">5 部</span>
         </h1>
@@ -77,9 +80,7 @@ export default function Home() {
 
       {loading && !items && <SkeletonCards />}
       {items && items.length === 0 && (
-        <p className="glass rounded-[var(--radius)] p-6 text-center text-muted">
-          沒有找到符合條件的片。試試換個說法，或到「設定」放寬平台條件。
-        </p>
+        <MascotMessage mood="sad" className="glass rounded-[var(--radius)] p-6" text="小影找不到符合條件的片…試試換個說法，或到「設定」放寬平台條件。" />
       )}
 
       <div className={`grid gap-4 transition-opacity duration-300 md:grid-cols-3 lg:grid-cols-5 ${loading ? "pointer-events-none opacity-40" : ""}`}>

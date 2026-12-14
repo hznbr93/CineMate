@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { Movie } from "@/lib/types";
 import { actions, useStore } from "@/lib/store";
 import { MovieTile, TileGrid } from "@/components/MovieTile";
+import { MascotMessage } from "@/components/MascotLoading";
 
 type Tab = "watchlist" | "seen" | "notify";
 
@@ -42,7 +43,7 @@ export default function ListsPage() {
     };
   }, [missingKey]);
 
-  if (!ready) return <p className="py-20 text-center text-muted">載入中…</p>;
+  if (!ready) return <MascotMessage text="小影正在準備中…" loading className="py-20" />;
 
   const current = TABS.find((t) => t.key === tab)!;
   // 最新加入的排前面
@@ -68,14 +69,13 @@ export default function ListsPage() {
       </div>
 
       {ids.length === 0 ? (
-        <div className="glass rounded-[var(--radius)] p-8 text-center text-muted">
-          <p>{current.empty}</p>
-          <Link href="/" className="mt-4 inline-block text-accent">
+        <MascotMessage mood="sleep" className="glass rounded-[var(--radius)] p-8" text={current.empty}>
+          <Link href="/" className="btn-glow rounded-full px-5 py-2 text-sm">
             去看今晚推薦 →
           </Link>
-        </div>
+        </MascotMessage>
       ) : list.length === 0 ? (
-        <p className="py-10 text-center text-muted">載入片單…</p>
+        <MascotMessage text="小影正在翻片單…" loading />
       ) : (
         <>
         {list.length < ids.length && <p className="text-sm text-muted" role="status">還有 {ids.length - list.length} 部載入中…</p>}

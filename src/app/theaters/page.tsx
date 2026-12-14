@@ -4,6 +4,7 @@ import type { Recommendation } from "@/lib/types";
 import { actions, useStore } from "@/lib/store";
 import { CINEMA_CHAINS, CITIES, mapsSearchUrl, nearbyCinemasUrl } from "@/data/cinemas";
 import { RecCard } from "@/components/RecCard";
+import { MascotMessage } from "@/components/MascotLoading";
 
 /** 今年只顯示月/日，往年加上年份 */
 const twDate = (d: string) =>
@@ -109,8 +110,8 @@ export default function TheatersPage() {
 
       <section className="space-y-4">
         <h2 className="font-display text-xl font-bold">上映中，最合你口味</h2>
-        {!items && <p className="py-10 text-center text-muted">載入上映清單…</p>}
-        {items && items.length === 0 && <p className="py-10 text-center text-muted">目前沒有上映資料。</p>}
+        {!items && <MascotMessage text="小影正在查戲院上映清單…" loading />}
+        {items && items.length === 0 && <MascotMessage mood="sad" text="目前沒有上映資料。" />}
         <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
           {items?.map((rec, i) => (
             <RecCard

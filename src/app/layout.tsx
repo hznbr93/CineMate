@@ -5,6 +5,8 @@ import { StoreProvider } from "@/lib/store";
 import { Suspense } from "react";
 import { Nav, NavFallback } from "@/components/Nav";
 import { isDemoMode } from "@/lib/tmdb";
+import { MascotTip } from "@/components/MascotTip";
+import { MascotHelper } from "@/components/MascotHelper";
 
 const sans = Noto_Sans_TC({ variable: "--font-noto-sans", weight: ["400", "500", "700"], subsets: ["latin"] });
 const serif = Noto_Serif_TC({ variable: "--font-noto-serif", weight: ["400", "700"], subsets: ["latin"] });
@@ -43,9 +45,18 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               示範模式：尚未設定 TMDB 金鑰，目前使用內建示範資料，評分、平台與上映狀態僅供展示。
             </div>
           )}
-          <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 md:pb-12">{children}</main>
+          <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 md:pb-12">
+            {/* 用到網址的元件要包在 Suspense 裡，動態路由才能預先渲染 */}
+            <Suspense fallback={null}>
+              <MascotTip />
+            </Suspense>
+            {children}
+          </main>
+          <Suspense fallback={null}>
+            <MascotHelper />
+          </Suspense>
           <footer className="mx-auto max-w-6xl px-4 pb-24 text-xs text-muted md:pb-8">
-            電影資料來源：TMDB；可觀看平台資料由 JustWatch 提供。本產品使用 TMDB API，但未經 TMDB 認可或認證。
+            吉祥物「小影」是本站原創角色。電影資料來源：TMDB；可觀看平台資料由 JustWatch 提供。本產品使用 TMDB API，但未經 TMDB 認可或認證。
           </footer>
         </StoreProvider>
       </body>

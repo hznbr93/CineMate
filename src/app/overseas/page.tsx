@@ -4,6 +4,7 @@ import type { Recommendation } from "@/lib/types";
 import { COUNTRY_NAMES } from "@/lib/genres";
 import { actions, useStore } from "@/lib/store";
 import { RecCard } from "@/components/RecCard";
+import { MascotMessage } from "@/components/MascotLoading";
 
 const COUNTRIES = ["US", "JP", "KR", "GB", "TH"] as const;
 
@@ -82,8 +83,8 @@ export default function OverseasPage() {
         ))}
       </div>
 
-      {!items && <p className="py-10 text-center text-muted">正在搜尋海外好片…（第一次載入要比對 20 年的片，約需 10～20 秒）</p>}
-      {shown && shown.length === 0 && <p className="py-10 text-center text-muted">這個國家近 20 年的好片在台灣都看得到了，可以到「院線」或「今晚」找找看。</p>}
+      {!items && <MascotMessage text="小影正在環遊世界找好片…（第一次載入要比對 20 年的片，約需 10～20 秒）" loading />}
+      {shown && shown.length === 0 && <MascotMessage mood="happy" text="這個國家近 20 年的好片在台灣都看得到了，可以到「院線」或「今晚」找找看。" />}
       {shown && shown.length > 0 && <p className="text-sm text-muted">共 {shown.length} 部，橫跨 {groups.length} 個年份</p>}
       {notice && (
         <p role="status" className="rounded-xl border border-line px-4 py-2 text-sm">

@@ -6,6 +6,9 @@ import type { FontSize, Provider, ThemeName } from "@/lib/types";
 import { actions, useStore } from "@/lib/store";
 import { SYNC_LABEL } from "@/components/AccountButton";
 import { CITIES } from "@/data/cinemas";
+import { MascotMessage } from "@/components/MascotLoading";
+import { Mascot } from "@/components/Mascot";
+import { mascotPrefs, useMascotPrefs } from "@/lib/mascot-prefs";
 
 const FONT_SIZES: { id: FontSize; name: string; desc: string; sample: string }[] = [
   { id: "sm", name: "小", desc: "一個畫面看到更多內容", sample: "text-sm" },
@@ -20,9 +23,9 @@ const THEMES: { id: ThemeName; name: string; desc: string }[] = [
   { id: "neon", name: "霓虹", desc: "深藍紫配霓虹光，賽博龐克夜景" },
 ];
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, children, id }: { title: string; children: React.ReactNode; id?: string }) {
   return (
-    <section className="space-y-4 glass rounded-[var(--radius)] p-5">
+    <section id={id} className="scroll-mt-20 space-y-4 glass rounded-[var(--radius)] p-5">
       <h2 className="font-display text-xl font-bold">{title}</h2>
       {children}
     </section>
@@ -45,7 +48,7 @@ export default function SettingsPage() {
     };
   }, []);
 
-  if (!ready) return <p className="py-20 text-center text-muted">載入中…</p>;
+  if (!ready) return <MascotMessage text="小影正在準備中…" loading className="py-20" />;
 
   const togglePlatform = (id: number) =>
     update(actions.platforms(state.platforms.includes(id) ? state.platforms.filter((x) => x !== id) : [...state.platforms, id]));
@@ -220,6 +223,46 @@ export default function SettingsPage() {
           </button>
         </div>
       </Section>
+
+      <MascotSection />
     </div>
+  );
+}
+
+/** 小影助手：右下角小幫手的開關、重新顯示每頁導覽 */
+function MascotSection() {
+  const prefs = useMascotPrefs();
+  const [reset, setReset] = useState(false);
+  return (
+    <Section title="小影助手" id="mascot">
+      <div className="flex items-center gap-4">
+        <Mascot mood={prefs.hidden ? "sleep" : reset ? "cheer" : "happy"} size={72} />
+        <p className="text-sm text-muted">
+          {prefs.hidden
+            ? "小影在休息中。打開後，畫面右下角會出現小影，隨時可以問這一頁怎麼用。"
+            : "小影會在每一頁第一次打開時說明怎麼用，之後可以點右下角的小影再看一次。"}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button
+          role="switch"
+          aria-checked={!prefs.hidden}
+          onClick={() => mascotPrefs.setHidden(!prefs.hidden)}
+          className={`press rounded-full border px-4 py-1.5 text-sm ${prefs.hidden ? "border-line" : "btn-glow border-transparent"}`}
+        >
+          {prefs.hidden ? "叫醒小影" : "小影出現中（點我讓它休息）"}
+        </button>
+        <button
+          onClick={() => {
+            mascotPrefs.resetTips();
+            setReset(true);
+          }}
+          disabled={prefs.hidden}
+          className="press rounded-full border border-line px-4 py-1.5 text-sm disabled:opacity-50"
+        >
+          {reset ? "✓ 每一頁的導覽都會重新出現" : "重新顯示每一頁的導覽"}
+        </button>
+      </div>
+    </Section>
   );
 }

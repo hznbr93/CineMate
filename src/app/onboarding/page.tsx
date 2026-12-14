@@ -6,6 +6,7 @@ import type { Movie, Provider } from "@/lib/types";
 import { actions, useStore } from "@/lib/store";
 import { Poster } from "@/components/Poster";
 import { MovieMeta } from "@/components/MovieMeta";
+import { MascotMessage } from "@/components/MascotLoading";
 
 /** 看過：喜歡／不喜歡；沒看過：有興趣／沒興趣／跳過 */
 type Answer = "like" | "dislike" | "skip" | "interested" | "uninterested";
@@ -150,7 +151,7 @@ export default function Onboarding() {
         <div className="bar-gradient h-full rounded-full transition-all duration-500" style={{ width: `${movies.length ? (index / movies.length) * 100 : 0}%` }} />
       </div>
 
-      {!movies.length && <p className="mt-10 text-center text-muted">載入中…</p>}
+      {!movies.length && <MascotMessage text="小影正在挑幾部電影給你…" loading className="mt-10" />}
 
       {current && (
         <div className="mt-6">

@@ -10,12 +10,13 @@ import { Poster } from "@/components/Poster";
 import { ProviderChips } from "@/components/MovieMeta";
 import { MovieActions } from "@/components/MovieActions";
 import { MovieTile, TileGrid } from "@/components/MovieTile";
+import { MascotMessage } from "@/components/MascotLoading";
 
 type Props = { params: Promise<{ id: string }> };
 
 export default function MoviePage({ params }: Props) {
   return (
-    <Suspense fallback={<p className="py-20 text-center text-muted">載入電影資料…</p>}>
+    <Suspense fallback={<MascotMessage text="小影正在翻電影資料…" loading className="py-20" />}>
       <MovieDetail params={params} />
     </Suspense>
   );

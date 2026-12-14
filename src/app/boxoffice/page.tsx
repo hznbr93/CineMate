@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { BoxOfficeBoard, BoxOfficeItem } from "@/lib/types";
+import { MascotMessage } from "@/components/MascotLoading";
 
 type Data = { week: BoxOfficeBoard; month: BoxOfficeBoard; allTime: BoxOfficeBoard; updated: string };
 
@@ -63,8 +64,8 @@ export default function BoxOfficePage() {
         </button>
       </div>
 
-      {!data && !error && <p className="py-10 text-center text-muted">正在讀取全國票房資料…</p>}
-      {error && <p className="py-10 text-center text-muted">{error}</p>}
+      {!data && !error && <MascotMessage text="小影正在統計全國票房…" loading />}
+      {error && <MascotMessage mood="sad" text={error} />}
 
       {board && (
         <>
@@ -93,7 +94,7 @@ export default function BoxOfficePage() {
             )}
           </div>
 
-          {board.items.length === 0 && <p className="py-10 text-center text-muted">這段期間沒有票房資料。</p>}
+          {board.items.length === 0 && <MascotMessage mood="sleep" text="這段期間沒有票房資料。" />}
           <ol className="space-y-3">
             {board.items.map((x) => (
               <Row

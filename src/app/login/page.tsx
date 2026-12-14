@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
 import { accountApi } from "@/lib/account";
 import { SYNC_LABEL } from "@/components/AccountButton";
+import { MascotMessage } from "@/components/MascotLoading";
 
 type Mode = "signin" | "signup" | "forgot";
 
@@ -15,7 +16,7 @@ const input =
 export default function LoginPage() {
   const { cloud, user, ready } = useStore();
 
-  if (!ready) return <p className="py-20 text-center text-muted">載入中…</p>;
+  if (!ready) return <MascotMessage text="小影正在準備中…" loading className="py-20" />;
   if (!cloud) {
     return (
       <div className="mx-auto max-w-md space-y-4 py-10 text-center">
