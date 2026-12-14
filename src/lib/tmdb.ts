@@ -275,11 +275,10 @@ export async function searchMovies(query: string): Promise<Movie[]> {
 export async function findMovieByTitle(title: string, year: number): Promise<Movie | null> {
   if (isDemoMode()) return null;
   const norm = (t: string) => t.replace(/[\s:：·・，,!！?？「」『』\-—]/g, "").toLowerCase();
-  // 官方片名常比 TMDB 長（例如「庫洛魔法使 劇場版：被封印的卡片」），找不到時依序改用較短的片名
-  // 官方片名常帶版本，例如「神力女超人(數位2D版)」「冰雪奇緣2 (英文版)」
-  title = title.replace(/[（(][^）)]*[）)]/g, " ").replace(/\s+/g, " ").trim();
+  // 官方片名常帶版本，例如「神力女超人(數位2D版)」「冰雪奇緣2 (英文版)」，先拿掉括號
+  title = title.replace(/[（(][^）)]*[）)]/g, " ").replace(/\s+/g, " ").trim().replace(/爲/g, "為");
+  // 官方片名常比 TMDB 長（例如「庫洛魔法使 劇場版：被封印的卡片」），找不到時依序改用較短的片名。
   // 前兩個是完整片名（可當「同名」比對），後兩個是截短的片名（只用來找、不算同名）
-  title = title.replace(/爲/g, "為");
   const full = [title, title.replace(/劇場版|電影版|數位修復版|\d+週年|特別版|加長版|導演版|[24]K\S*版|(?:加碼)?重映版?/g, " ").replace(/\s+/g, " ").trim()];
   // 完整片名可以只有一個字（例如《逃》），截短的片名至少兩個字
   const queries = [...full, title.split(/[：:]/)[0].trim(), title.split(/\s+/)[0].trim()].filter(
@@ -427,8 +426,10 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (x: T) => Promise<R
 /** 海外好片雷達涵蓋幾年 */
 export const OVERSEAS_YEARS = 20;
 export const OVERSEAS_PER_YEAR = 10;
+/** 每年同一國最多幾部，避免整年都是美國片 */
 const OVERSEAS_PER_COUNTRY = 4;
-const OVERSEAS_THAI_SLOTS = 2; // 每年保留給泰國片的名額 // 每年同一國最多幾部，避免整年都是美國片
+/** 每年保留給泰國片的名額 */
+const OVERSEAS_THAI_SLOTS = 2;
 
 /** 台灣所有看片管道（訂閱、租借、購買、免費）的 TMDB 平台 id */
 async function allTwProviderIds(): Promise<number[]> {

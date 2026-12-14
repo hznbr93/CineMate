@@ -117,14 +117,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [sync, setSync] = useState<SyncStatus>("local");
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // 最新狀態：讓同一輪內連續的 update 都能接著上一次的結果算，
+  // 並且把存檔這類副作用放在 setState 外面（React 可能重複執行 setState 的計算函式）
+  const latest = useRef(state);
+  const replaceState = useCallback((next: UserState) => {
+    latest.current = next;
+    setState(next);
+  }, []);
   const userId = user?.id ?? null;
 
   // 讀取本機資料（localStorage 只能在瀏覽器讀，需在掛載後同步一次，避免 SSR hydration 不一致）
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setState(loadLocal());
+    replaceState(loadLocal());
     setLocalReady(true);
-  }, []);
+  }, [replaceState]);
 
   // 登入狀態（登入資訊在 httpOnly cookie，由伺服器判斷）
   useEffect(() => {
@@ -166,7 +173,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       localStorage.setItem(KEY, JSON.stringify(next));
       localStorage.setItem(OWNER_KEY, userId);
-      setState(next);
+      replaceState(next);
       setLoadedFor(userId);
       if (next !== remote && (next.onboarded || remote)) {
         const up = await accountApi.saveProfile(next);
@@ -177,7 +184,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, replaceState]);
 
   // 主題
   useEffect(() => {
@@ -217,11 +224,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const cleared = { ...EMPTY_STATE, theme: state.theme, fontSize: state.fontSize };
     localStorage.setItem(KEY, JSON.stringify(cleared));
     localStorage.removeItem(OWNER_KEY);
-    setState(cleared);
+    replaceState(cleared);
     setUser(null);
     setLoadedFor(null);
     setSync("local");
-  }, [state.theme, state.fontSize]);
+  }, [state.theme, state.fontSize, replaceState]);
 
   /** 登出：帳號資料保留，下次登入就會回來 */
   const signOut = useCallback(async () => {
@@ -244,13 +251,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const update = useCallback(
     (fn: (s: UserState) => UserState) => {
-      setState((prev) => {
-        const next = { ...fn(prev), updatedAt: new Date().toISOString() };
-        persist(next);
-        return next;
-      });
+      const next = { ...fn(latest.current), updatedAt: new Date().toISOString() };
+      replaceState(next);
+      persist(next);
     },
-    [persist],
+    [persist, replaceState],
   );
 
   const reset = useCallback(() => update(() => ({ ...EMPTY_STATE })), [update]);
@@ -265,7 +270,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       platforms: state.platforms,
       wants: state.watchlist,
     }),
-    [state],
+    [state.likes, state.dislikes, state.ratings, state.seen, state.notInterested, state.platforms, state.watchlist],
   );
 
   return (

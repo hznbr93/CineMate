@@ -57,6 +57,8 @@ export function isLocked(key: string): boolean {
 }
 
 export function recordFail(key: string) {
+  // 偶爾清掉已解鎖的紀錄，避免長時間運作後越積越多
+  if (attempts.size > 5000) for (const [k, v] of attempts) if (v.until < Date.now()) attempts.delete(k);
   const a = attempts.get(key);
   const fresh = !a || a.until < Date.now();
   attempts.set(key, { count: fresh ? 1 : a.count + 1, until: Date.now() + LOCK_MS });

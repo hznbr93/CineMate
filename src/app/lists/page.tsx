@@ -17,7 +17,8 @@ const TABS: { key: Tab; label: string; empty: string }[] = [
 export default function ListsPage() {
   const { state, ready, update } = useStore();
   const [tab, setTab] = useState<Tab>("watchlist");
-  const [movies, setMovies] = useState<Record<number, Movie>>({});
+  /** 已載入的片；null 代表讀不到（TMDB 已沒有這部或暫時錯誤），不再算「載入中」 */
+  const [movies, setMovies] = useState<Record<number, Movie | null>>({});
   /** 平台篩選："" 全部、"mine" 我訂閱的平台、或單一平台 id */
   const [platform, setPlatform] = useState("");
 
@@ -27,7 +28,7 @@ export default function ListsPage() {
     return [...new Set([...state.seen, ...Object.keys(state.ratings).map(Number)])];
   }, [tab, state.watchlist, state.notify, state.seen, state.ratings]);
 
-  const missing = ids.filter((id) => !movies[id]);
+  const missing = ids.filter((id) => !(id in movies));
   const missingKey = missing.join(",");
 
   useEffect(() => {
@@ -37,7 +38,8 @@ export default function ListsPage() {
       .then((r) => r.json())
       .then((d: { movies: Movie[] }) => {
         if (cancelled) return;
-        setMovies((prev) => ({ ...prev, ...Object.fromEntries(d.movies.map((m) => [m.id, m])) }));
+        const got = new Map(d.movies.map((m) => [m.id, m]));
+        setMovies((prev) => ({ ...prev, ...Object.fromEntries(missingKey.split(",").map((id) => [id, got.get(Number(id)) ?? null])) }));
       })
       .catch(() => {});
     return () => {
@@ -49,7 +51,8 @@ export default function ListsPage() {
 
   const current = TABS.find((t) => t.key === tab)!;
   // 最新加入的排前面
-  const all = [...ids].reverse().map((id) => movies[id]).filter(Boolean);
+  const all = [...ids].reverse().map((id) => movies[id]).filter((m): m is Movie => !!m);
+  const failed = ids.filter((id) => movies[id] === null).length;
   // 篩選選項只列出這個分頁裡有出現的平台
   const present = [...new Map(all.flatMap((m) => m.providers ?? []).map((p) => [p.id, p])).values()];
   const wanted = platform === "mine" ? state.platforms : platform ? [Number(platform)] : null;
@@ -67,7 +70,10 @@ export default function ListsPage() {
             key={t.key}
             role="tab"
             aria-selected={tab === t.key}
-            onClick={() => setTab(t.key)}
+            onClick={() => {
+              setTab(t.key);
+              setPlatform("");
+            }}
             className={`press rounded-full border px-4 py-1.5 text-sm ${tab === t.key ? "bounce-in btn-glow border-transparent" : "border-line text-muted"}`}
           >
             {t.label}（{count(t.key)}）
@@ -81,11 +87,11 @@ export default function ListsPage() {
             去看今晚推薦 →
           </Link>
         </MascotMessage>
-      ) : all.length === 0 ? (
+      ) : all.length === 0 && missing.length > 0 ? (
         <MascotMessage text="小影正在翻片單…" loading />
       ) : (
         <>
-        {present.length > 0 && (
+        {(present.length > 0 || platform) && (
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="依平台篩選">
             <span className="text-xs font-semibold text-muted">平台</span>
             <button onClick={() => setPlatform("")} aria-pressed={!platform} className={chip(!platform)}>
@@ -103,8 +109,9 @@ export default function ListsPage() {
             ))}
           </div>
         )}
-        {all.length < ids.length && <p className="text-sm text-muted" role="status">還有 {ids.length - all.length} 部載入中…</p>}
-        {list.length === 0 && <MascotMessage mood="sleep" text="這個平台上沒有片單裡的片。" />}
+        {missing.length > 0 && <p className="text-sm text-muted" role="status">還有 {missing.length} 部載入中…</p>}
+        {failed > 0 && <p className="text-xs text-muted">有 {failed} 部暫時讀不到電影資料。</p>}
+        {list.length === 0 && platform && <MascotMessage mood="sleep" text="這個平台上沒有片單裡的片。" />}
         <TileGrid>
           {list.map((m, i) => (
             <MovieTile key={m.id} movie={m} priority={i < 2}>

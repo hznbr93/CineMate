@@ -6,7 +6,6 @@ import "server-only";
  * 所以院線清單與上映日以這份為準。每 6 小時重新讀一次。
  */
 const SOURCE = "https://www.atmovies.com.tw/movie/now/";
-export const ATMOVIES_URL = SOURCE;
 
 export interface FirstRun {
   name: string;

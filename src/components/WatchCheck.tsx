@@ -1,7 +1,7 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { actions, useStore } from "@/lib/store";
 import { isFromEarlier } from "@/lib/watch-check";
 import type { UserState } from "@/lib/types";
@@ -17,6 +17,11 @@ export function WatchCheck() {
   const w = state.watching;
   // 評分後先顯示一下謝謝，再收起來
   const [thanks, setThanks] = useState<string | null>(null);
+  useEffect(() => {
+    if (!thanks) return;
+    const t = setTimeout(() => setThanks(null), 4000);
+    return () => clearTimeout(t);
+  }, [thanks]);
 
   if (thanks) {
     return (

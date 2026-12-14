@@ -4,6 +4,8 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { GENRES } from "@/lib/genres";
 import { parseIntentRules } from "@/lib/intent-rules";
+import { clientIp } from "@/lib/server/auth";
+import { rateLimiter } from "@/lib/server/rate-limit";
 import type { SearchIntent } from "@/lib/types";
 
 const IntentSchema = z.object({
@@ -32,6 +34,13 @@ const SYSTEM = `你是電影推薦 App「影伴 CineMate」的搜尋解析器。
 - summary 用繁體中文一句話（20 字內）說明你理解的需求，例如「兩小時內、輕鬆的日本動畫」。
 - 只根據使用者的描述推斷，不確定的欄位留空。`;
 
+/** AI 呼叫上限：同一個 IP 10 分鐘最多 20 次，超過就用關鍵字解析（使用者仍拿得到結果，成本不會失控） */
+const aiAllowed = rateLimiter(20, 10 * 60 * 1000);
+
+/** 同一句話（同一年）不重複問 AI；最多記 500 句，超過時丟掉最舊的 */
+const cache = new Map<string, SearchIntent>();
+const CACHE_MAX = 500;
+
 /** POST /api/intent  body: { query } → { intent, source: "ai" | "rules" } */
 export async function POST(req: Request) {
   const { query } = (await req.json().catch(() => ({}))) as { query?: string };
@@ -41,6 +50,10 @@ export async function POST(req: Request) {
   if (!process.env.ANTHROPIC_API_KEY) {
     return NextResponse.json({ intent: parseIntentRules(q), source: "rules" });
   }
+  const key = `${new Date().getFullYear()}|${q}`;
+  const cached = cache.get(key);
+  if (cached) return NextResponse.json({ intent: cached, source: "ai" });
+  if (!aiAllowed(await clientIp())) return NextResponse.json({ intent: parseIntentRules(q), source: "rules" });
 
   try {
     const client = new Anthropic();
@@ -61,6 +74,8 @@ export async function POST(req: Request) {
       genres: valid(parsed.genres),
       excludeGenres: valid(parsed.excludeGenres),
     };
+    if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
+    cache.set(key, intent);
     return NextResponse.json({ intent, source: "ai" });
   } catch (error) {
     if (error instanceof Anthropic.APIError) {

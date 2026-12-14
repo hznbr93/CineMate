@@ -51,7 +51,7 @@ export default function AboutPage() {
         <p>我們只蒐集推薦需要的最少資料：</p>
         <ul className="list-disc space-y-1 pl-5">
           <li>
-            <strong>沒有登入時</strong>：口味、評分、片單、訂閱平台與外觀設定只存在你的瀏覽器裡（localStorage），不會上傳。
+            <strong>沒有登入時</strong>：口味、評分、片單、訂閱平台與外觀設定存在你的瀏覽器裡（localStorage）。產生推薦時，會把口味資料送到伺服器計算，算完就丟掉，不會儲存。
           </li>
           <li>
             <strong>登入後</strong>：Email、加密過的密碼（scrypt 雜湊，我們看不到原本的密碼），以及上述資料會存在伺服器，讓你換裝置也能用。

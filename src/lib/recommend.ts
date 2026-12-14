@@ -3,7 +3,7 @@ import { genreNames } from "./genres";
 
 /**
  * 內容式推薦引擎（企劃書「推薦演算法」第一階段）
- * score = 0.6 × 內容相似 + 0.3 × 品質 + 0.1 × 新鮮度，再用 MMR 讓結果多樣化。
+ * score = 0.65 × 內容相似 + 0.3 × 品質 + 0.05 × 新鮮度（＋情境關鍵字加分），再用 MMR 讓結果多樣化。
  */
 
 type Vec = Map<string, number>;
@@ -133,26 +133,28 @@ export function recommend({ pool, known, profile, intent = null, count = 5, batc
     .filter((m) => !exclude.has(m.id) && matchesIntent(m, intent))
     .filter((m) => ignorePlatforms || !platforms.size || !m.providers || m.providers.some((p) => platforms.has(p.id)))
     .map((m) => {
-      const content = vec.size ? cosine(vec, features(m)) : 0;
+      const fv = features(m);
+      const content = vec.size ? cosine(vec, fv) : 0;
       const kwBoost = intent?.keywords.some((k) => m.keywords?.some((mk) => mk.includes(k)) || m.overview.includes(k)) ? 0.15 : 0;
       const score = 0.65 * content + 0.3 * quality(m) + 0.05 * freshness(m) + kwBoost;
-      return { m, score, content };
+      // maxSim：和已選中的片最高的相似度（MMR 用）
+      return { m, fv, score, content, maxSim: 0 };
     })
     .sort((a, b) => b.score - a.score);
 
-  // MMR：避免前幾名過於相似
+  // MMR：避免前幾名過於相似。每選中一部，只需要用它更新其他候選的 maxSim
   const need = count * (batch + 1);
   const picked: typeof scored = [];
   const rest = scored.slice(0, 120);
   while (picked.length < need && rest.length) {
     let bestIdx = 0, bestVal = -Infinity;
     for (let i = 0; i < rest.length; i++) {
-      const fv = features(rest[i].m);
-      const maxSim = picked.reduce((mx, p) => Math.max(mx, cosine(fv, features(p.m))), 0);
-      const val = rest[i].score - 0.25 * maxSim;
+      const val = rest[i].score - 0.25 * rest[i].maxSim;
       if (val > bestVal) { bestVal = val; bestIdx = i; }
     }
-    picked.push(rest.splice(bestIdx, 1)[0]);
+    const chosen = rest.splice(bestIdx, 1)[0];
+    picked.push(chosen);
+    for (const r of rest) r.maxSim = Math.max(r.maxSim, cosine(r.fv, chosen.fv));
   }
 
   const topContent = Math.max(0.0001, ...scored.slice(0, 50).map((x) => x.content));

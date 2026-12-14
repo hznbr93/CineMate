@@ -19,7 +19,6 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#0b0b0f" };
 
-// 在頁面繪製前套用主題，避免閃爍
 // 在頁面繪製前套用主題與字體大小，避免閃爍
 const themeScript = `try{var s=JSON.parse(localStorage.getItem("cinemate:v1")||"{}"),d=document.documentElement;d.dataset.theme=s.theme||"cinema";d.dataset.font=s.fontSize||"md"}catch(e){document.documentElement.dataset.theme="cinema"}`;
 

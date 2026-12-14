@@ -56,6 +56,7 @@ export default function Onboarding() {
       setAnswers((prev) => ({ ...prev, [id]: a }));
       setIndex((i) => i + 1);
       setLeaving(null);
+      setDrag(null);
     };
     // 減少動態效果時直接換下一張
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return next();
@@ -94,11 +95,14 @@ export default function Onboarding() {
     const start = dragStart.current;
     if (start) setDrag({ x: e.clientX - start.x, y: e.clientY - start.y });
   };
-  const onPointerUp = () => {
-    const a = drag ? swipeAnswer(drag.x, drag.y) : null;
+  // 用放開那一刻的位置判斷（快速甩動時，最後一次移動可能還沒更新到畫面）
+  const onPointerUp = (e: React.PointerEvent) => {
+    const start = dragStart.current;
     dragStart.current = null;
-    setDrag(null);
+    const a = start ? swipeAnswer(e.clientX - start.x, e.clientY - start.y) : null;
+    // 有回答時保留目前位移，讓飛出動畫從手指放開的位置接著走；換下一張時才歸零
     if (a) answer(a);
+    else setDrag(null);
   };
   // 被系統取消（例如來電、切換視窗）時只放回原位，不當作回答
   const onPointerCancel = () => {
