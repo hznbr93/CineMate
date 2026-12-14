@@ -25,7 +25,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default function SettingsPage() {
   const router = useRouter();
-  const { state, ready, update, reset, session, cloud, sync, signOut } = useStore();
+  const { state, ready, update, reset, user, cloud, sync, signOut } = useStore();
   const [providers, setProviders] = useState<Provider[]>([]);
 
   useEffect(() => {
@@ -72,11 +72,11 @@ export default function SettingsPage() {
 
       <Section title="帳號">
         {!cloud ? (
-          <p className="text-sm text-muted">訪客模式：資料只存在這台裝置的瀏覽器。設定雲端資料庫後即可登入、跨裝置同步。</p>
-        ) : session ? (
+          <p className="text-sm text-muted">訪客模式：資料只存在這台裝置的瀏覽器。這個環境沒有開啟帳號功能（例如部署在 Vercel 上時）。</p>
+        ) : user ? (
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-sm">
-              已登入：<span className="font-bold">{session.user.email}</span>
+              已登入：<span className="font-bold">{user.email}</span>
               <span className={`ml-2 text-xs ${sync === "error" ? "text-red-400" : sync === "synced" ? "text-emerald-400" : "text-amber-400"}`}>● {SYNC_LABEL[sync]}</span>
             </p>
             <Link href="/login" className="press rounded-full border border-line px-4 py-1.5 text-sm hover:border-accent">

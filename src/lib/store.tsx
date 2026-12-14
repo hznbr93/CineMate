@@ -1,8 +1,7 @@
 "use client";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { Session } from "@supabase/supabase-js";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { TasteProfile, ThemeName, UserState } from "./types";
-import { getSupabase } from "./supabase";
+import { accountApi, type AuthUser } from "./account";
 
 const KEY = "cinemate:v1";
 /** 本機資料屬於哪個帳號（沒有代表訪客資料） */
@@ -30,10 +29,16 @@ export const EMPTY_STATE: UserState = {
 interface Store {
   state: UserState;
   ready: boolean;
-  session: Session | null;
+  /** 目前登入的帳號 */
+  user: AuthUser | null;
+  /** 這個環境有沒有開啟帳號功能（本機 SQLite；部署到 Vercel 時為 false） */
   cloud: boolean;
   sync: SyncStatus;
+  /** 登入或註冊；成功回傳 null，失敗回傳錯誤訊息 */
+  signIn: (mode: "signin" | "signup", email: string, password: string) => Promise<string | null>;
   signOut: () => Promise<void>;
+  /** 刪除帳號；成功回傳 null */
+  deleteAccount: (password: string) => Promise<string | null>;
   update: (fn: (s: UserState) => UserState) => void;
   reset: () => void;
   profile: TasteProfile;
@@ -102,14 +107,14 @@ function loadLocal(): UserState {
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<UserState>(EMPTY_STATE);
   const [localReady, setLocalReady] = useState(false);
-  const [session, setSession] = useState<Session | null>(null);
-  const supabase = getSupabase();
-  const [authChecked, setAuthChecked] = useState(!supabase);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [cloud, setCloud] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
   /** 已完成雲端載入的帳號 id；在這之前先不判斷是否需要建檔，避免登入後被誤導去建檔頁 */
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [sync, setSync] = useState<SyncStatus>("local");
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const userId = session?.user.id ?? null;
+  const userId = user?.id ?? null;
 
   // 讀取本機資料（localStorage 只能在瀏覽器讀，需在掛載後同步一次，避免 SSR hydration 不一致）
   useEffect(() => {
@@ -118,31 +123,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setLocalReady(true);
   }, []);
 
-  // 登入狀態
+  // 登入狀態（登入資訊在 httpOnly cookie，由伺服器判斷）
   useEffect(() => {
-    if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
+    accountApi.status().then((r) => {
+      if (r.ok) {
+        setCloud(r.data.enabled);
+        setUser(r.data.user);
+      }
       setAuthChecked(true);
     });
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
-    return () => data.subscription.unsubscribe();
-  }, [supabase]);
+  }, []);
 
   // 登入後載入雲端資料並與本機資料整合
   useEffect(() => {
-    if (!supabase || !userId) return;
+    if (!userId) return;
     let cancelled = false;
     (async () => {
       setSync("syncing");
-      const { data, error } = await supabase.from("profiles").select("state").eq("id", userId).maybeSingle();
+      const r = await accountApi.loadProfile();
       if (cancelled) return;
-      if (error) {
+      if (!r.ok) {
         setSync("error");
         setLoadedFor(userId);
         return;
       }
-      const remote = data?.state ? ({ ...EMPTY_STATE, ...(data.state as UserState) } as UserState) : null;
+      const remote = r.data.state ? ({ ...EMPTY_STATE, ...r.data.state } as UserState) : null;
       const local = loadLocal();
       const owner = localStorage.getItem(OWNER_KEY);
       let next: UserState;
@@ -161,15 +166,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setState(next);
       setLoadedFor(userId);
       if (next !== remote && (next.onboarded || remote)) {
-        const { error: upErr } = await supabase.from("profiles").upsert({ id: userId, state: next, updated_at: next.updatedAt });
+        const up = await accountApi.saveProfile(next);
         if (cancelled) return;
-        setSync(upErr ? "error" : "synced");
+        setSync(up.ok ? "synced" : "error");
       } else setSync("synced");
     })();
     return () => {
       cancelled = true;
     };
-  }, [supabase, userId]);
+  }, [userId]);
 
   // 主題
   useEffect(() => {
@@ -179,28 +184,52 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const persist = useCallback(
     (next: UserState) => {
       localStorage.setItem(KEY, JSON.stringify(next));
-      if (!supabase || !userId) return;
+      if (!userId) return;
       if (saveTimer.current) clearTimeout(saveTimer.current);
       setSync("syncing");
       saveTimer.current = setTimeout(async () => {
-        const { error } = await supabase.from("profiles").upsert({ id: userId, state: next, updated_at: next.updatedAt });
-        setSync(error ? "error" : "synced");
+        const r = await accountApi.saveProfile(next);
+        setSync(r.ok ? "synced" : "error");
       }, 600);
     },
-    [supabase, userId],
+    [userId],
   );
 
-  /** 登出：清掉這台裝置上的個人資料（保留外觀主題），雲端資料不受影響 */
-  const signOut = useCallback(async () => {
+  const signIn = useCallback(async (mode: "signin" | "signup", email: string, password: string) => {
+    const r = mode === "signin" ? await accountApi.signIn(email, password) : await accountApi.signUp(email, password);
+    if (!r.ok) return r.error;
+    setUser(r.data.user);
+    return null;
+  }, []);
+
+  /** 清掉這台裝置上的個人資料（保留外觀主題） */
+  const clearLocal = useCallback(() => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    await supabase?.auth.signOut();
     const cleared = { ...EMPTY_STATE, theme: state.theme };
     localStorage.setItem(KEY, JSON.stringify(cleared));
     localStorage.removeItem(OWNER_KEY);
     setState(cleared);
+    setUser(null);
     setLoadedFor(null);
     setSync("local");
-  }, [supabase, state.theme]);
+  }, [state.theme]);
+
+  /** 登出：雲端資料保留，下次登入就會回來 */
+  const signOut = useCallback(async () => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    await accountApi.signOut();
+    clearLocal();
+  }, [clearLocal]);
+
+  const deleteAccount = useCallback(
+    async (password: string) => {
+      const r = await accountApi.deleteAccount(password);
+      if (!r.ok) return r.error;
+      clearLocal();
+      return null;
+    },
+    [clearLocal],
+  );
 
   const ready = localReady && authChecked && (!userId || loadedFor === userId);
 
@@ -231,14 +260,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <Ctx.Provider value={{ state, ready, session, cloud: !!supabase, sync: userId ? sync : "local", signOut, update, reset, profile }}>
+    <Ctx.Provider value={{ state, ready, user, cloud, sync: userId ? sync : "local", signIn, signOut, deleteAccount, update, reset, profile }}>
       {children}
     </Ctx.Provider>
   );
 }
 
-export function useStore() {
+const noopSubscribe = () => () => {};
+const SERVER_PROFILE: TasteProfile = { likes: [], dislikes: [], ratings: {}, seen: [], notInterested: [], platforms: [], wants: [] };
+
+export function useStore(): Store {
   const s = useContext(Ctx);
   if (!s) throw new Error("useStore 必須在 StoreProvider 內使用");
-  return s;
+  // Suspense 裡的元件會比較晚 hydrate，那時登入狀態可能已經載入，畫面會和伺服器 HTML 不一致。
+  // hydrate 期間一律回傳和伺服器相同的初始值，hydrate 完成後 React 會立刻用真正的值重畫。
+  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  return hydrated ? s : { ...s, state: EMPTY_STATE, ready: false, user: null, cloud: false, sync: "local", profile: SERVER_PROFILE };
 }

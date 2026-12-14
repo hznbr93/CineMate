@@ -18,24 +18,18 @@ export const SYNC_LABEL: Record<SyncStatus, string> = {
 
 /** 導覽列右上角：未登入顯示「登入」，登入後顯示頭像與同步狀態 */
 export function AccountButton() {
-  const { cloud, session, sync } = useStore();
+  const { cloud, user, sync } = useStore();
   if (!cloud) return null;
-  if (!session)
+  if (!user)
     return (
       <Link href="/login" className="btn-glow shrink-0 rounded-full px-4 py-1.5 text-sm">
         登入
       </Link>
     );
-  const email = session.user.email ?? "";
-  const avatar = session.user.user_metadata?.avatar_url as string | undefined;
+  const email = user.email;
   return (
-    <Link href="/login" className="press relative shrink-0" aria-label={`帳號：${email}（${SYNC_LABEL[sync]}）`} title={`${email}\n${SYNC_LABEL[sync]}`}>
-      {avatar ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={avatar} alt="" referrerPolicy="no-referrer" className="h-9 w-9 rounded-full ring-2 ring-accent/60" />
-      ) : (
-        <span className="btn-glow grid h-9 w-9 place-items-center rounded-full text-sm font-black uppercase">{email.slice(0, 1) || "?"}</span>
-      )}
+    <Link href="/login" className="press relative block shrink-0" aria-label={`帳號：${email}（${SYNC_LABEL[sync]}）`} title={`${email}\n${SYNC_LABEL[sync]}`}>
+      <span className="btn-glow grid h-9 w-9 place-items-center rounded-full text-sm font-black uppercase">{email.slice(0, 1) || "?"}</span>
       <span className={`absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full ring-2 ring-bg ${SYNC_DOT[sync]}`} aria-hidden />
     </Link>
   );
