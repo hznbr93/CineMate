@@ -59,11 +59,11 @@ export default function TheatersPage() {
         <h1 className="font-display text-gradient text-3xl font-black md:text-4xl">院線雷達</h1>
         <p className="mt-1 text-muted">現在台灣戲院上映中的片，依你的口味排序；場次與訂票請到影城官網。</p>
         <p className="mt-1 text-xs text-muted">
-          只列兩個月內在台灣上映的首輪片。上映清單與台灣上映日來自
+          列出官方最新一週全國票房還有收入的片：兩個月內上映的首輪片，以及重映的老片；剛上映、還沒有票房資料的標示「新片」。上映清單與台灣上映日來自
           <a href="https://www.atmovies.com.tw/movie/now/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
             開眼電影網「本期首輪」
           </a>
-          。
+          ，票房來自國家影視聽中心「全國電影票房統計」。
         </p>
         {demo && <p className="mt-2 text-xs text-muted">示範模式：上映清單為示範資料。</p>}
       </section>
@@ -124,6 +124,11 @@ export default function TheatersPage() {
                     <p className="text-xs text-muted">
                       {rec.movie.twRelease.rerelease && (
                         <span className="mr-1.5 rounded-full bg-accent/15 px-1.5 py-0.5 font-bold text-accent ring-1 ring-accent/40">重映</span>
+                      )}
+                      {rec.movie.twRelease.fresh && (
+                        <span className="mr-1.5 rounded-full bg-emerald-400/15 px-1.5 py-0.5 font-bold text-emerald-400 ring-1 ring-emerald-400/40" title="官方最新一週票房之後才上映，還沒有票房資料">
+                          新片
+                        </span>
                       )}
                       台灣 {twDate(rec.movie.twRelease.date)} 上映
                     </p>

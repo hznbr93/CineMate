@@ -279,9 +279,11 @@ export async function findMovieByTitle(title: string, year: number): Promise<Mov
   // 官方片名常帶版本，例如「神力女超人(數位2D版)」「冰雪奇緣2 (英文版)」
   title = title.replace(/[（(][^）)]*[）)]/g, " ").replace(/\s+/g, " ").trim();
   // 前兩個是完整片名（可當「同名」比對），後兩個是截短的片名（只用來找、不算同名）
-  const full = [title, title.replace(/劇場版|電影版|數位修復版|\d+週年/g, " ").trim()];
+  title = title.replace(/爲/g, "為");
+  const full = [title, title.replace(/劇場版|電影版|數位修復版|\d+週年|特別版|加長版|導演版|[24]K\S*版|重映版?/g, " ").replace(/\s+/g, " ").trim()];
+  // 完整片名可以只有一個字（例如《逃》），截短的片名至少兩個字
   const queries = [...full, title.split(/[：:]/)[0].trim(), title.split(/\s+/)[0].trim()].filter(
-    (q, i, a) => q.length >= 2 && a.indexOf(q) === i,
+    (q, i, a) => q.length >= (i < full.length ? 1 : 2) && a.indexOf(q) === i,
   );
   const names = new Set(full.map(norm));
   for (const query of queries) {

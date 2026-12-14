@@ -1,6 +1,6 @@
 import "server-only";
 import { findMovieByTitle, getNowPlaying } from "@/lib/tmdb";
-import { latestWeekTitles, officialRuns } from "./boxoffice";
+import { latestWeekTitles, officialRuns, officialWeek, type OfficialRun } from "./boxoffice";
 import { getFirstRuns } from "./atmovies";
 import type { Movie } from "@/lib/types";
 
@@ -59,7 +59,7 @@ function bestOfficial<T extends { name: string }>(m: Movie, rows: T[]): T | unde
 }
 
 /**
- * 現在台灣戲院上映中的片：以開眼電影網「本期首輪」為準，只留兩個月內上映的。
+ * 現在台灣戲院上映中的片：開眼電影網「本期首輪」兩個月內上映、官方最新一週有票房的片，加上還有票房的重映片。
  * 開眼讀不到時改用 TMDB：
  * 1. TMDB「上映中」清單會留著已經下檔的片（約 6 週內上映的都算），所以對照官方最新一週的全國票房：
  *    那一週之前就上映、那一週卻沒有票房的片，視為已下檔。那一週之後才上映的新片還沒有票房資料，照 TMDB 保留。
@@ -75,33 +75,94 @@ export async function getShowingNow(): Promise<{ movies: Movie[]; demo: boolean 
 }
 
 /**
- * 主要來源：開眼電影網「本期首輪」，只留兩個月內上映、已經上映的片，再用片名對應 TMDB（海報、簡介、評分）。
- * 同一部片的不同版本（例如數位版、IMAX）對到同一個 TMDB 編號時只留一筆。
+ * 主要來源：開眼電影網「本期首輪」對照官方最新一週的全國票房。
+ * - 開眼兩個月內上映的片：那一週有票房才列。那一週當中或之後才上映的新片，官方還沒有完整一週的資料
+ *   （例如週四上映的片常要到下一週才列入），先列出並標示新片。
+ * - 官方那一週有票房、但開眼兩個月內沒有的片：重映的老片（開眼沿用多年前的上映日）一律列出，
+ *   上映日用這一輪的第一天；其他片在兩個月內上映的才列（例如開眼首輪沒列的片）。
+ * 片名對應 TMDB 取得海報、簡介、評分；同一部片的不同版本只留一筆。
  */
 async function showingFromAtmovies(): Promise<Movie[] | null> {
   const today = taipeiToday();
   const start = windowStart();
-  const list = (await getFirstRuns()).filter((x) => x.date >= start && x.date <= today);
-  if (!list.length) return null;
-  const found = await Promise.all(list.map((x) => findMovieByTitle(x.name, Number(x.date.slice(0, 4))).catch(() => null)));
+  const all = (await getFirstRuns()).filter((x) => x.date <= today);
+  const week = officialWeek();
+  // 官方週票房太舊（超過 3 週）時不拿來判斷，只看開眼兩個月內的片
+  const fresh = week && Date.parse(today) - Date.parse(week.to) <= 21 * DAY_MS ? week : null;
+  const boxOffice = (name: string) => fresh && bestRun(name, fresh.rows);
+
+  type Pick = { name: string; date: string; year: number; fromOfficial?: boolean; oldRecord?: boolean; fresh?: boolean };
+  const picks: Pick[] = [];
+  const used = new Set<OfficialRun>();
+  for (const x of all.filter((x) => x.date >= start)) {
+    if (!fresh) {
+      picks.push({ name: x.name, date: x.date, year: Number(x.date.slice(0, 4)) });
+      continue;
+    }
+    if (x.date >= fresh.from && !boxOffice(x.name)) {
+      picks.push({ name: x.name, date: x.date, year: Number(x.date.slice(0, 4)), fresh: true });
+      continue;
+    }
+    const r = boxOffice(x.name);
+    if (!r) continue; // 那一週沒有票房：已下檔
+    used.add(r);
+    picks.push({ name: x.name, date: x.date, year: Number(x.date.slice(0, 4)) });
+  }
+  // 重映：官方那一週有票房、但不在上面清單裡的片（開眼沿用舊上映日，或首輪清單沒列）
+  for (const r of fresh?.rows ?? []) {
+    if (used.has(r)) continue;
+    const old = all.find((x) => x.date < start && similar(norm(x.name), norm(r.name)) >= 0.75);
+    picks.push({
+      name: old?.name ?? r.name.replace(/[（(][^）)]*[）)]\s*$/, "").trim(),
+      date: r.runStart,
+      year: Number(r.releaseDate.slice(0, 4)),
+      fromOfficial: true,
+      // 官方沿用一年以上的舊紀錄、片名註明重映／修復：這一輪是重映
+      oldRecord: r.runStart !== r.releaseDate || /重映|修復/.test(r.name),
+    });
+  }
+
+  const found = await Promise.all(picks.map((p) => findMovieByTitle(p.name, p.year).catch(() => null)));
   const seen = new Set<number>();
   const out: Movie[] = [];
   found.forEach((m, i) => {
     if (!m || seen.has(m.id)) return;
+    const p = picks[i];
+    // 從官方補進來的片：重映（舊紀錄、片名註明，或 3 年以上的老片）一律列；
+    // 其他片要在兩個月內上映（一般片上映超過兩個月、還有零星票房的不列）
+    // 台灣一年前就上映過才算老片重映；TMDB 沒有台灣首映紀錄時，才用「3 年以上的老片」判斷
+    // （例如 2022 年的《雙雄起義》2026 年才第一次在台灣上映，不算重映）
+    const oldFilm = m.twFirst
+      ? Date.parse(p.date) - Date.parse(m.twFirst) > 365 * DAY_MS
+      : !!m.year && m.year <= Number(p.date.slice(0, 4)) - 3;
+    if (p.fromOfficial && !p.oldRecord && !oldFilm && p.date < start) return;
     seen.add(m.id);
-    const x = list[i];
-    // 開眼的上映日是台灣首次上映日（老片重映會沿用舊日期，已被兩個月的限制排除），
-    // 所以只有片名註明重映／修復、台灣以前上映過，或 10 年以上的老片才算重映
     const rerelease =
-      /重映|修復/.test(x.name) ||
-      (!!m.twFirst && Date.parse(x.date) - Date.parse(m.twFirst) > 365 * DAY_MS) ||
-      (!!m.year && m.year <= Number(x.date.slice(0, 4)) - 10);
-    // 片名用開眼的台灣上映片名（TMDB 有些只有簡體或原文片名）
-    out.push({ ...m, title: x.name, twRelease: { date: x.date, rerelease } });
+      !!p.oldRecord ||
+      (!!p.fromOfficial && oldFilm) ||
+      /重映|修復/.test(p.name) ||
+      (!!m.twFirst && Date.parse(p.date) - Date.parse(m.twFirst) > 365 * DAY_MS) ||
+      (!m.twFirst && !!m.year && m.year <= Number(p.date.slice(0, 4)) - 10);
+    // 片名用台灣上映片名（TMDB 有些只有簡體或原文片名）
+    out.push({ ...m, title: p.name, twRelease: { date: p.date, rerelease, fresh: p.fresh } });
   });
-  const missed = list.filter((_, i) => !found[i]).map((x) => x.name);
+  const missed = picks.filter((_, i) => !found[i]).map((x) => x.name);
   if (missed.length) console.warn(`院線：TMDB 找不到 ${missed.length} 部：${missed.join("、")}`);
   return out.length ? out : null;
+}
+
+/** 官方週票房裡和這個片名最像的一筆 */
+function bestRun(name: string, rows: OfficialRun[]): OfficialRun | undefined {
+  let best: OfficialRun | undefined;
+  let top = 0.75;
+  for (const r of rows) {
+    const s = similar(norm(name), norm(r.name));
+    if (s >= top) {
+      best = r;
+      top = s + 1e-9;
+    }
+  }
+  return best;
 }
 
 /** 備用來源（開眼讀不到時）：TMDB「上映中」對照官方週票房 */

@@ -30,7 +30,12 @@ export interface Movie {
   /** 國外上映資訊（海外好片雷達用） */
   foreignRelease?: { country: string; date: string; twDate?: string | null } | null;
   /** 台灣院線上映日（院線雷達用）；rerelease 表示是老片重映 */
-  twRelease?: { date: string; rerelease: boolean } | null;
+  twRelease?: {
+    date: string;
+    rerelease: boolean;
+    /** 官方最新一週票房之後才上映，還沒有票房資料 */
+    fresh?: boolean;
+  } | null;
   /** TMDB 登記的台灣首次院線上映日（詳細資料才有） */
   twFirst?: string | null;
 }

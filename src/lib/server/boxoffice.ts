@@ -254,13 +254,24 @@ export async function getBoxOffice(): Promise<{ week: BoxOfficeBoard; month: Box
  * 官方上映日是那筆票房紀錄的登記日，老片重映常沿用好幾年前的紀錄（例如《神隱少女》登記 2022-09-08），
  * 這時用放映天數推回這一輪的第一天：月票房放映 4 天 → 該月最後 4 天開始；不在月票房裡就看週票房。
  */
-export function officialRuns(): { name: string; releaseDate: string; runStart: string }[] {
+export interface OfficialRun {
+  name: string;
+  releaseDate: string;
+  runStart: string;
+  /** 這一週的票房 */
+  amount: number;
+}
+export function officialRuns(): OfficialRun[] {
+  return officialWeek()?.rows ?? [];
+}
+/** 最新一期匯入的官方週票房（有票房的片），附每部片這一輪的上映日 */
+export function officialWeek(): { from: string; to: string; rows: OfficialRun[] } | null {
   const week = latestImported("week");
-  if (!week) return [];
+  if (!week) return null;
   const month = IMPORTED_PERIODS.filter((p) => p.kind === "month" && p.to <= week.from && p.to >= addDays(week.from, -1))[0];
   const inMonth = new Map(month?.rows.map((r) => [`${r.name}|${r.releaseDate}`, r]) ?? []);
   const monthDays = month ? Math.round((Date.parse(month.to) - Date.parse(month.from)) / DAY_MS) + 1 : 0;
-  return week.rows.map((r) => {
+  const rows = week.rows.filter((r) => r.amount > 0).map((r) => {
     let runStart = r.releaseDate;
     if (Date.parse(week.to) - Date.parse(r.releaseDate) > 365 * DAY_MS) {
       const m = inMonth.get(`${r.name}|${r.releaseDate}`);
@@ -268,8 +279,9 @@ export function officialRuns(): { name: string; releaseDate: string; runStart: s
       else if (!m && r.days < 7) runStart = addDays(week.to, 1 - r.days);
       else if (!m) runStart = week.from;
     }
-    return { name: r.name, releaseDate: r.releaseDate, runStart };
+    return { name: r.name, releaseDate: r.releaseDate, runStart, amount: r.amount };
   });
+  return { from: week.from, to: week.to, rows };
 }
 
 /**
