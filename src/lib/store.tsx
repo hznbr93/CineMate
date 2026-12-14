@@ -70,7 +70,7 @@ export const actions = {
 const union = (a: number[], b: number[]) => [...new Set([...a, ...b])];
 
 /**
- * 訪客資料與雲端帳號資料合併：清單取聯集，衝突時以較新的那份為準。
+ * 訪客資料與帳號資料合併：清單取聯集，衝突時以較新的那份為準。
  * 例：在新裝置先用訪客身分建檔，再登入舊帳號，兩邊的喜好都會保留。
  */
 export function mergeStates(remote: UserState, local: UserState): UserState {
@@ -110,7 +110,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [cloud, setCloud] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
-  /** 已完成雲端載入的帳號 id；在這之前先不判斷是否需要建檔，避免登入後被誤導去建檔頁 */
+  /** 已完成帳號資料載入的帳號 id；在這之前先不判斷是否需要建檔，避免登入後被誤導去建檔頁 */
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [sync, setSync] = useState<SyncStatus>("local");
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -134,7 +134,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  // 登入後載入雲端資料並與本機資料整合
+  // 登入後載入帳號資料並與本機資料整合
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
@@ -214,7 +214,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setSync("local");
   }, [state.theme]);
 
-  /** 登出：雲端資料保留，下次登入就會回來 */
+  /** 登出：帳號資料保留，下次登入就會回來 */
   const signOut = useCallback(async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     await accountApi.signOut();

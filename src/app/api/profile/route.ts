@@ -5,7 +5,7 @@ import { disabled, fail } from "@/lib/server/http";
 
 const MAX_BYTES = 256 * 1024;
 
-/** GET /api/profile：讀取登入者的雲端資料 */
+/** GET /api/profile：讀取登入者存在帳號裡的資料 */
 export async function GET() {
   const off = disabled();
   if (off) return off;

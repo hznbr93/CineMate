@@ -11,9 +11,9 @@ const SYNC_DOT: Record<SyncStatus, string> = {
 
 export const SYNC_LABEL: Record<SyncStatus, string> = {
   local: "未登入，資料只存在這台裝置",
-  syncing: "同步中…",
-  synced: "已同步到雲端",
-  error: "同步失敗，資料仍保存在這台裝置，稍後會再試",
+  syncing: "儲存中…",
+  synced: "已儲存到帳號",
+  error: "儲存到帳號失敗，資料仍保存在這台裝置，下次修改時會再試",
 };
 
 /** 導覽列右上角：未登入顯示「登入」，登入後顯示頭像與同步狀態 */

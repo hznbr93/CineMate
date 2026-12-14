@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { currentUser, deleteUser, endSession, findUserById, verifyPassword } from "@/lib/server/auth";
 import { disabled, fail, readJson } from "@/lib/server/http";
 
-/** DELETE /api/auth/account  { password }：刪除帳號與雲端資料 */
+/** DELETE /api/auth/account  { password }：刪除帳號與帳號資料 */
 export async function DELETE(req: Request) {
   const off = disabled();
   if (off) return off;
