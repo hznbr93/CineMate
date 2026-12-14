@@ -32,11 +32,11 @@ interface Snapshot {
 }
 const ALL_TIME_TOP = 50;
 
-// 資料檔約 3 MB，超過 Next 的 fetch 快取上限，自己在記憶體快取 6 小時
+// 資料檔約 3 MB，超過 Next 的 fetch 快取上限，自己在記憶體快取 2 小時
 let cache: { at: number; snap: Snapshot } | null = null;
 
 async function fetchOfficial(): Promise<Snapshot> {
-  if (cache && Date.now() - cache.at < 6 * 60 * 60 * 1000) return cache.snap;
+  if (cache && Date.now() - cache.at < 2 * 60 * 60 * 1000) return cache.snap;
   const res = await fetch(SOURCE, { cache: "no-store", headers: { accept: "application/json" } });
   if (!res.ok) throw new Error(`票房資料 ${res.status}`);
   const raw = (await res.json()) as Raw;
@@ -58,7 +58,7 @@ async function fetchOfficial(): Promise<Snapshot> {
   return snap;
 }
 
-/** 抓官方資料；如果是新的一週，存成快照。伺服器啟動時與每 6 小時自動執行。 */
+/** 抓官方資料；如果是新的一週，存成快照。伺服器啟動時與每 2 小時自動執行。 */
 export async function syncBoxOffice(): Promise<Snapshot> {
   const snap = await fetchOfficial();
   if (dbEnabled()) {
@@ -119,35 +119,50 @@ async function enrich(list: { row: Row; amount: number; tickets: number }[], n =
 }
 
 /** 用兩份快照相減排名；沒有較早的快照時，改列近期上映新片的累計票房 */
-async function board(latest: Snapshot, daysBack: number, fallbackDays: number): Promise<BoxOfficeBoard> {
-  const fromEnd = earlierEnd(latest.end, daysBack);
+interface BoardOptions {
+  daysBack: number;
+  fallbackDays: number;
+  /** 依票數（人次）或金額排名 */
+  by: "tickets" | "amount";
+  /** 一定要剛好 daysBack 天前的快照（本週榜：期間必須正好 7 天） */
+  exact?: boolean;
+}
+
+async function board(latest: Snapshot, { daysBack, fallbackDays, by, exact }: BoardOptions): Promise<BoxOfficeBoard> {
+  const fromEnd = exact ? (snapshotAt(addDays(latest.end, -daysBack)) ? addDays(latest.end, -daysBack) : null) : earlierEnd(latest.end, daysBack);
   const prev = fromEnd ? snapshotAt(fromEnd) : null;
+  const key = (x: { amount: number; tickets: number }) => (by === "tickets" ? x.tickets : x.amount);
   if (prev && fromEnd) {
     const list = latest.rows
       .map((row) => {
         const p = prev.get(`${row.name}|${row.release_date}`);
         return { row, amount: row.total_amounts - (p?.total_amounts ?? 0), tickets: row.total_tickets - (p?.total_tickets ?? 0) };
       })
-      .filter((x) => x.amount > 0)
-      .sort((a, b) => b.amount - a.amount);
-    return { mode: "period", from: addDays(fromEnd, 1), to: latest.end, items: await enrich(list) };
+      .filter((x) => key(x) > 0)
+      .sort((a, b) => key(b) - key(a));
+    return { mode: "period", by, from: addDays(fromEnd, 1), to: latest.end, items: await enrich(list) };
   }
   const since = addDays(latest.end, -fallbackDays + 1);
   const list = latest.rows
     .filter((r) => r.release_date >= since)
     .map((row) => ({ row, amount: row.total_amounts, tickets: row.total_tickets }))
-    .sort((a, b) => b.amount - a.amount);
-  return { mode: "newReleases", from: since, to: latest.end, items: await enrich(list) };
+    .sort((a, b) => key(b) - key(a));
+  return { mode: "newReleases", by, from: since, to: latest.end, items: await enrich(list) };
 }
 
 /** 歷年排行：官方累計票房直接排序（資料從 2016 年開始） */
 async function allTimeBoard(latest: Snapshot): Promise<BoxOfficeBoard> {
   const list = latest.allTime.map((row) => ({ row, amount: row.total_amounts, tickets: row.total_tickets }));
-  return { mode: "allTime", from: "2016-01-01", to: latest.end, items: await enrich(list, ALL_TIME_TOP) };
+  return { mode: "allTime", by: "amount", from: "2016-01-01", to: latest.end, items: await enrich(list, ALL_TIME_TOP) };
 }
 
 export async function getBoxOffice(): Promise<{ week: BoxOfficeBoard; month: BoxOfficeBoard; allTime: BoxOfficeBoard; updated: string }> {
   const latest = await syncBoxOffice();
-  const [week, month, allTime] = await Promise.all([board(latest, 7, 14), board(latest, 28, 35), allTimeBoard(latest)]);
+  const [week, month, allTime] = await Promise.all([
+    // 本週：正好 7 天、依票數排名；資料不足時只列這 7 天內上映的新片
+    board(latest, { daysBack: 7, fallbackDays: 7, by: "tickets", exact: true }),
+    board(latest, { daysBack: 28, fallbackDays: 35, by: "amount" }),
+    allTimeBoard(latest),
+  ]);
   return { week, month, allTime, updated: latest.end };
 }

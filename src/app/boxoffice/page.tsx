@@ -38,7 +38,8 @@ export default function BoxOfficePage() {
   }, []);
 
   const board = data?.[tab];
-  const max = Math.max(1, ...(board?.items.map((x) => x.amount) ?? [1]));
+  const value = (x: BoxOfficeItem) => (board?.by === "tickets" ? x.tickets : x.amount);
+  const max = Math.max(1, ...(board?.items.map(value) ?? [1]));
   const chip = (on: boolean) => `press rounded-full border px-4 py-1.5 text-sm ${on ? "bounce-in btn-glow border-transparent" : "border-line text-muted"}`;
 
   return (
@@ -50,7 +51,7 @@ export default function BoxOfficePage() {
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="期間">
         <button role="tab" aria-selected={tab === "week"} onClick={() => setTab("week")} className={chip(tab === "week")}>
-          本週票房
+          本週票數
         </button>
         <button role="tab" aria-selected={tab === "month"} onClick={() => setTab("month")} className={chip(tab === "month")}>
           本月票房
@@ -70,18 +71,27 @@ export default function BoxOfficePage() {
               {board.mode === "allTime"
                 ? `2016 年至 ${board.to}，全台累計票房最高的 50 部`
                 : board.mode === "period"
-                  ? `${board.from} ～ ${board.to}，${weeks(board) === 1 ? "單週" : `近 ${weeks(board)} 週`}全台票房`
-                  : `${board.from} ～ ${board.to} 上映新片，上映至今的累計票房`}
+                  ? tab === "week"
+                    ? `${board.from} ～ ${board.to}（7 天），全台售出票數排行`
+                    : `${board.from} ～ ${board.to}，${weeks(board) === 1 ? "單週" : `近 ${weeks(board)} 週`}全台票房`
+                  : tab === "week"
+                    ? `${board.from} ～ ${board.to}（7 天）上映的新片，票數排行`
+                    : `${board.from} ～ ${board.to} 上映新片，上映至今的累計票房`}
             </p>
             {board.mode === "allTime" && (
               <p role="note" className="rounded-xl border border-line px-4 py-2 text-xs text-muted">
                 官方全國票房統計從 2016 年才開始，更早上映的片（例如《阿凡達》2009、《賽德克・巴萊》2011）不在這份資料裡。同一部片重新上映或分成不同版本（例如英文版、中文版）時，官方會分開計算。
               </p>
             )}
-            {board.mode === "newReleases" && (
+            {board.mode === "newReleases" && tab === "week" && (
               <p role="note" className="rounded-xl border border-line px-4 py-2 text-xs text-muted">
-                官方開放資料只公布「累計」票房，{tab === "week" ? "單週" : "單月"}票房要用前後幾週的資料相減才算得出來。本站從 2026 年 12 月起每週記錄，
-                {tab === "week" ? "下一次官方更新後" : "累積滿 4 週後"}就會顯示真正的{tab === "week" ? "本週" : "本月"}票房；在那之前先列出近期上映新片的累計票房。
+                官方開放資料只公布「累計」票數，這 7 天的票數要用這週和上週的累計相減才算得出來。本站從 2026 年 12 月起每週記錄，官方下一次更新（通常每週一、二公布上週資料）後，就會列出所有上映中電影這 7 天的票數排行。
+                在那之前，先列出這 7 天內上映的新片：它們上映至今的票數全部落在這 7 天內，數字是正確的，但上映較久的片還沒有列入。
+              </p>
+            )}
+            {board.mode === "newReleases" && tab === "month" && (
+              <p role="note" className="rounded-xl border border-line px-4 py-2 text-xs text-muted">
+                官方開放資料只公布「累計」票房，單月票房要用前後幾週的資料相減才算得出來。本站從 2026 年 12 月起每週記錄，累積滿 4 週後就會顯示真正的本月票房；在那之前先列出近期上映新片的累計票房。
               </p>
             )}
           </div>
@@ -89,7 +99,7 @@ export default function BoxOfficePage() {
           {board.items.length === 0 && <p className="py-10 text-center text-muted">這段期間沒有票房資料。</p>}
           <ol className="space-y-3">
             {board.items.map((x) => (
-              <Row key={`${x.name}-${x.releaseDate}`} item={x} max={max} />
+              <Row key={`${x.name}-${x.releaseDate}`} item={x} max={max} by={board.by} />
             ))}
           </ol>
           <p className="text-xs text-muted">
@@ -105,7 +115,8 @@ export default function BoxOfficePage() {
   );
 }
 
-function Row({ item: x, max }: { item: BoxOfficeItem; max: number }) {
+function Row({ item: x, max, by }: { item: BoxOfficeItem; max: number; by: BoxOfficeBoard["by"] }) {
+  const v = by === "tickets" ? x.tickets : x.amount;
   const m = x.movie;
   const medal = x.rank <= 3 ? "text-gradient" : "text-muted";
   const title = m ? (
@@ -135,12 +146,13 @@ function Row({ item: x, max }: { item: BoxOfficeItem; max: number }) {
         </p>
         <div className="flex items-center gap-2">
           <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
-            <div className="bar-gradient h-full rounded-full" style={{ width: `${Math.max(4, (x.amount / max) * 100)}%` }} />
+            <div className="bar-gradient h-full rounded-full" style={{ width: `${Math.max(4, (v / max) * 100)}%` }} />
           </div>
-          <span className="shrink-0 text-sm font-bold">NT$ {money(x.amount)}</span>
+          <span className="shrink-0 text-sm font-bold">{by === "tickets" ? `${x.tickets.toLocaleString("zh-TW")} 張` : `NT$ ${money(x.amount)}`}</span>
         </div>
         <p className="text-xs text-muted">
-          {x.tickets.toLocaleString("zh-TW")} 人次{x.totalAmount !== x.amount && ` · 上映至今累計 ${money(x.totalAmount)}`}
+          {by === "tickets" ? `票房 NT$ ${money(x.amount)}` : `${x.tickets.toLocaleString("zh-TW")} 人次`}
+          {x.totalAmount !== x.amount && ` · 上映至今累計 ${money(x.totalAmount)}`}
         </p>
       </div>
     </li>

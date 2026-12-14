@@ -99,6 +99,8 @@ export interface BoxOfficeItem {
 /** period：兩份快照相減的真正期間票房；newReleases：資料還不夠時，近期上映新片的累計票房；allTime：歷年累計排行 */
 export interface BoxOfficeBoard {
   mode: "period" | "newReleases" | "allTime";
+  /** 排名依據：票數（人次）或金額 */
+  by: "tickets" | "amount";
   from: string;
   to: string;
   items: BoxOfficeItem[];
