@@ -258,6 +258,10 @@ export interface DiscoverOptions {
   /** popularity：熱門、rating：高評分、new：最新 */
   sortBy?: "popularity" | "rating" | "new";
   minRating?: number | null;
+  /** 只找在這些串流平台（台灣、訂閱制）上看得到的片 */
+  providers?: number[];
+  /** 自訂最低評分人數 */
+  minVotes?: number;
 }
 
 const SORT = { popularity: "popularity.desc", rating: "vote_average.desc", new: "primary_release_date.desc" } as const;
@@ -274,7 +278,8 @@ export async function discover(o: DiscoverOptions): Promise<Movie[]> {
         (!o.maxYear || (m.year ?? 9999) <= o.maxYear) &&
         (!o.language || m.language === o.language) &&
         (!o.languages?.length || o.languages.includes(m.language)) &&
-        (!o.minRating || m.rating >= o.minRating),
+        (!o.minRating || m.rating >= o.minRating) &&
+        (!o.providers?.length || !!m.providers?.some((p) => o.providers!.includes(p.id))),
     ).sort((a, b) => (o.sortBy === "rating" ? b.rating - a.rating : o.sortBy === "new" ? (b.year ?? 0) - (a.year ?? 0) : 0));
   }
   const today = new Date().toISOString().slice(0, 10);
@@ -286,7 +291,8 @@ export async function discover(o: DiscoverOptions): Promise<Movie[]> {
       sort_by: SORT[o.sortBy ?? "popularity"],
       // 依評分排序時提高門檻，避免冷門小片灌分
       // 近一兩年的新片評分人數還少，門檻放低，否則「2026 恐怖片」會幾乎找不到
-      "vote_count.gte": o.sortBy === "rating" ? 500 : o.sortBy === "new" || (o.minYear ?? 0) >= new Date().getFullYear() - 1 ? 20 : 150,
+      "vote_count.gte":
+        o.minVotes ?? (o.sortBy === "rating" ? 500 : o.sortBy === "new" || (o.minYear ?? 0) >= new Date().getFullYear() - 1 ? 20 : 150),
       "vote_average.gte": o.minRating ?? undefined,
       with_genres: o.genres?.join("|"),
       without_genres: o.excludeGenres?.join(","),
@@ -295,6 +301,9 @@ export async function discover(o: DiscoverOptions): Promise<Movie[]> {
       // 「最新」不包含還沒上映的片
       "primary_release_date.lte": o.maxYear ? `${o.maxYear}-12-31` : o.sortBy === "new" ? today : undefined,
       with_original_language: o.language ?? (o.languages?.length ? o.languages.join("|") : undefined),
+      with_watch_providers: o.providers?.length ? o.providers.join("|") : undefined,
+      watch_region: o.providers?.length ? REGION : undefined,
+      with_watch_monetization_types: o.providers?.length ? "flatrate" : undefined,
     },
     3,
   );

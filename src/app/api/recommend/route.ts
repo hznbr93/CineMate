@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getMovies, getPool, discover, isDemoMode } from "@/lib/tmdb";
 import { recommend, tasteIds } from "@/lib/recommend";
-import type { Movie, SearchIntent, TasteProfile } from "@/lib/types";
+import type { Movie, Recommendation, SearchIntent, TasteProfile } from "@/lib/types";
 
 interface Body {
   profile: TasteProfile;
@@ -14,23 +14,38 @@ interface Body {
 export async function POST(req: Request) {
   const { profile, intent = null, batch = 0, count: rawCount = 5 } = (await req.json()) as Body;
   const count = Math.min(20, Math.max(1, Math.floor(rawCount)));
+  const platforms = profile.platforms ?? [];
 
-  const [pool, known, extra] = await Promise.all([
+  const [pool, known, extra, onPlatform] = await Promise.all([
     getPool(),
     getMovies(tasteIds(profile)),
     intent ? discover(intent) : Promise.resolve([] as Movie[]),
+    // 直接找「在使用者的平台上看得到」的片，否則熱門片裡剛好在他平台上的很少
+    platforms.length ? discover({ ...(intent ?? {}), providers: platforms, minVotes: intent ? 10 : 100 }) : Promise.resolve([] as Movie[]),
   ]);
-  let candidates = dedupe([...extra, ...pool]);
+  let candidates = dedupe([...onPlatform, ...extra, ...pool]);
 
   if (!isDemoMode()) {
-    // 片庫清單沒有導演、關鍵字與平台資料：先粗排，再補上前段候選的詳細資料後精排
-    const rough = recommend({ pool: candidates, known, profile: { ...profile, platforms: [] }, intent, count: Math.max(40, count * (batch + 2)) });
-    const detailed = await getMovies(rough.map((r) => r.movie.id));
-    candidates = detailed;
+    // 片庫清單沒有導演、關鍵字與平台資料：先粗排，再補上前段候選的詳細資料後精排。
+    // 平台上的片另外粗排，避免被其他平台的熱門片擠掉。
+    const noPlatform = { ...profile, platforms: [] };
+    const roughOn = recommend({ pool: onPlatform, known, profile: noPlatform, intent, count: 30 });
+    const roughAll = recommend({ pool: candidates, known, profile: noPlatform, intent, count: Math.max(40, count * (batch + 2)) });
+    const ids = dedupe([...roughOn, ...roughAll].map((x) => x.movie)).map((m) => m.id).slice(0, 80);
+    candidates = await getMovies(ids);
   }
 
-  const items = recommend({ pool: candidates, known, profile, intent, count, batch });
-  return NextResponse.json({ items, demo: isDemoMode() });
+  // 先排使用者平台上的片；不夠時再接其他平台也符合條件的片（標示出來），不會出現空白
+  const MAX = 100;
+  const own = recommend({ pool: candidates, known, profile, intent, count: MAX });
+  let ordered: Recommendation[] = own;
+  if (platforms.length) {
+    const ownIds = new Set(own.map((x) => x.movie.id));
+    const others = recommend({ pool: candidates.filter((m) => !ownIds.has(m.id)), known, profile, intent, count: MAX, ignorePlatforms: true });
+    ordered = [...own, ...others.map((x) => ({ ...x, offPlatform: true }))];
+  }
+  const items = ordered.slice(count * batch, count * (batch + 1));
+  return NextResponse.json({ items, onPlatformTotal: own.length, demo: isDemoMode() });
 }
 
 function dedupe(list: Movie[]) {

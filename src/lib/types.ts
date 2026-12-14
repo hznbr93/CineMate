@@ -36,6 +36,8 @@ export interface Recommendation {
   /** 0–100 的預估喜好分數 */
   match: number;
   reason: string;
+  /** 使用者訂閱的平台上沒有（訂閱平台的片不夠時補上的） */
+  offPlatform?: boolean;
 }
 
 /** 情境搜尋解析出的條件 */

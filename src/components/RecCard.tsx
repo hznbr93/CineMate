@@ -52,6 +52,11 @@ export function RecCard({
         </p>
         <MovieMeta movie={m} />
         <ProviderChips movie={m} />
+        {rec.offPlatform && !!m.providers?.length && (
+          <p className="text-xs text-amber-400" title="你訂閱的平台上符合條件的片已經推薦完了，這部在其他平台或院線">
+            ⓘ 不在你訂閱的平台上
+          </p>
+        )}
         {extra}
 
         {rating ? (
