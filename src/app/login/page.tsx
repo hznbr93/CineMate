@@ -17,9 +17,9 @@ export default function LoginPage() {
   if (!cloud) {
     return (
       <div className="mx-auto max-w-md space-y-4 py-10 text-center">
-        <h1 className="font-display text-3xl font-bold">登入</h1>
+        <h1 className="font-display text-gradient text-3xl font-black md:text-4xl">登入</h1>
         <p className="text-muted">雲端資料庫尚未設定，目前為訪客模式：所有資料都存在這台裝置的瀏覽器，功能都能正常使用。</p>
-        <Link href="/" className="inline-block rounded-full bg-accent px-5 py-2 font-bold text-accent-fg">
+        <Link href="/" className="inline-block btn-glow rounded-full px-5 py-2">
           繼續使用 →
         </Link>
       </div>
@@ -29,9 +29,9 @@ export default function LoginPage() {
   if (session) {
     return (
       <div className="mx-auto max-w-md space-y-4 py-10 text-center">
-        <h1 className="font-display text-3xl font-bold">已登入</h1>
+        <h1 className="font-display text-gradient text-3xl font-black md:text-4xl">已登入</h1>
         <p className="text-muted">{session.user.email}，你的口味與片單會自動同步到雲端。</p>
-        <Link href="/" className="inline-block rounded-full bg-accent px-5 py-2 font-bold text-accent-fg">
+        <Link href="/" className="inline-block btn-glow rounded-full px-5 py-2">
           回到今晚推薦 →
         </Link>
       </div>
@@ -69,11 +69,11 @@ export default function LoginPage() {
   return (
     <div className="mx-auto max-w-sm space-y-6 py-6">
       <div className="text-center">
-        <h1 className="font-display text-3xl font-bold">{mode === "signin" ? "登入" : "建立帳號"}</h1>
+        <h1 className="font-display text-gradient text-3xl font-black md:text-4xl">{mode === "signin" ? "登入" : "建立帳號"}</h1>
         <p className="mt-1 text-sm text-muted">登入後，口味與片單會在手機和電腦間同步。</p>
       </div>
 
-      <button onClick={google} className="w-full rounded-[var(--radius)] border border-line bg-surface px-4 py-2.5 font-bold hover:border-accent">
+      <button onClick={google} className="press glass w-full rounded-[var(--radius)] px-4 py-2.5 font-bold hover:border-accent">
         使用 Google 帳號繼續
       </button>
 
@@ -99,7 +99,7 @@ export default function LoginPage() {
           />
         </label>
         {message && <p className={`text-sm ${message.ok ? "text-accent" : "text-red-500"}`} role="status">{message.text}</p>}
-        <button disabled={busy} className="w-full rounded-[var(--radius)] bg-accent px-4 py-2.5 font-bold text-accent-fg">
+        <button disabled={busy} className="w-full btn-glow rounded-[var(--radius)] px-4 py-2.5">
           {busy ? "處理中…" : mode === "signin" ? "登入" : "註冊"}
         </button>
       </form>

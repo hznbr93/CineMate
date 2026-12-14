@@ -13,7 +13,7 @@ export function MovieActions({ id }: { id: number }) {
   const rating = state.ratings[id] ?? 0;
 
   const chip = (on: boolean) =>
-    `rounded-full border px-4 py-2 text-sm transition ${on ? "border-accent bg-accent text-accent-fg" : "border-line hover:border-accent"}`;
+    `press rounded-full border px-4 py-2 text-sm ${on ? "bounce-in btn-glow border-transparent" : "border-line hover:border-accent"}`;
 
   return (
     <div className="space-y-4">

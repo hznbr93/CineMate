@@ -25,7 +25,7 @@ export function MoodSearch({ active, onIntent }: { active: SearchIntent | null; 
   }
 
   return (
-    <div className="mb-6 rounded-[var(--radius)] border border-line bg-surface p-4">
+    <div className="glass mb-6 rounded-[var(--radius)] p-4">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -41,17 +41,17 @@ export function MoodSearch({ active, onIntent }: { active: SearchIntent | null; 
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="說說想看什麼，例如：輕鬆的、兩小時內"
-          className="min-w-0 flex-1 rounded-full border border-line bg-bg px-4 py-2.5 text-sm outline-none focus:border-accent"
+          className="min-w-0 flex-1 rounded-full border border-line bg-bg/70 px-4 py-2.5 text-sm outline-none transition focus:border-accent focus:shadow-[0_0_0_4px_rgb(var(--glow)/0.18)]"
         />
-        <button disabled={busy} className="shrink-0 rounded-full bg-accent px-5 text-sm font-bold text-accent-fg disabled:opacity-60">
-          {busy ? "理解中…" : "AI 找片"}
+        <button disabled={busy} className="btn-glow shrink-0 rounded-full px-5 text-sm">
+          {busy ? <span className="inline-block animate-pulse">理解中…</span> : "✨ AI 找片"}
         </button>
       </form>
 
       {active ? (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted">目前條件：</span>
-          <span className="rounded-full bg-accent/15 px-3 py-1 text-accent">{active.summary}</span>
+          <span className="bounce-in rounded-full bg-accent/15 px-3 py-1 text-accent ring-1 ring-accent/40">{active.summary}</span>
           {source === "rules" && <span className="text-xs text-muted">（未設定 AI 金鑰，使用關鍵字解析）</span>}
           <button
             onClick={() => {
@@ -72,7 +72,7 @@ export function MoodSearch({ active, onIntent }: { active: SearchIntent | null; 
                 setText(ex);
                 submit(ex);
               }}
-              className="rounded-full border border-line px-3 py-1 text-xs text-muted hover:border-accent hover:text-fg"
+              className="press rounded-full border border-line bg-surface-2/60 px-3 py-1 text-xs text-muted hover:-translate-y-0.5 hover:border-accent hover:text-fg"
             >
               {ex}
             </button>

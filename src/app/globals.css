@@ -10,7 +10,10 @@
   --surface-2: #1f1f29;
   --text: #f3efe6;
   --muted: #a39f95;
-  --accent: #d4af37;
+  --accent: #f2c14e;
+  --accent-2: #ff6b5b;
+  --accent-3: #9b6bff;
+  --glow: 242 193 78;
   --accent-fg: #14110a;
   --border: #2c2c38;
   --font-display: var(--font-sans);
@@ -25,7 +28,10 @@
   --surface-2: #eef0f6;
   --text: #16181d;
   --muted: #5f6573;
-  --accent: #2f5fd0;
+  --accent: #3b6cf6;
+  --accent-2: #ff5fa2;
+  --accent-3: #14c2b4;
+  --glow: 59 108 246;
   --accent-fg: #ffffff;
   --border: #dcdfe8;
   --font-display: var(--font-sans);
@@ -40,7 +46,10 @@
   --surface-2: #e6d7b9;
   --text: #3a2a1c;
   --muted: #7a634b;
-  --accent: #9c2f22;
+  --accent: #a3321f;
+  --accent-2: #d98b2b;
+  --accent-3: #2f6e6a;
+  --glow: 163 50 31;
   --accent-fg: #fbf3e2;
   --border: #cdb894;
   --font-display: var(--font-serif);
@@ -56,6 +65,9 @@
   --text: #f2ecff;
   --muted: #a99bd6;
   --accent: #ff4fd8;
+  --accent-2: #36e6ff;
+  --accent-3: #8b5cff;
+  --glow: 255 79 216;
   --accent-fg: #14051a;
   --border: #3a2d75;
   --font-display: var(--font-sans);
@@ -71,6 +83,8 @@
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --color-accent-fg: var(--accent-fg);
+  --color-accent-2: var(--accent-2);
+  --color-accent-3: var(--accent-3);
   --color-line: var(--border);
   --font-sans: var(--font-noto-sans), system-ui, sans-serif;
   --font-serif: var(--font-noto-serif), Georgia, serif;
@@ -110,7 +124,195 @@ body {
   outline-offset: 2px;
 }
 
+/* ================= 視覺效果與動畫 ================= */
+
+/* 背景極光：三團模糊的主題色光暈緩慢飄移 */
+.aurora {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.aurora span {
+  position: absolute;
+  width: 55vmax;
+  height: 55vmax;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.22;
+  animation: drift 26s ease-in-out infinite alternate;
+}
+.aurora span:nth-child(1) { background: var(--accent); top: -25vmax; left: -15vmax; }
+.aurora span:nth-child(2) { background: var(--accent-2); top: 10vmax; right: -25vmax; animation-duration: 32s; animation-delay: -8s; }
+.aurora span:nth-child(3) { background: var(--accent-3); bottom: -30vmax; left: 20vmax; animation-duration: 38s; animation-delay: -16s; }
+[data-theme="daylight"] .aurora span { opacity: 0.16; }
+[data-theme="retro"] .aurora span { opacity: 0.12; filter: blur(110px); }
+[data-theme="neon"] .aurora span { opacity: 0.3; }
+@keyframes drift {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(6vmax, 4vmax) scale(1.12); }
+  100% { transform: translate(-5vmax, 7vmax) scale(0.95); }
+}
+
+/* 漸層文字（緩慢流動） */
+.text-gradient {
+  background: linear-gradient(100deg, var(--accent), var(--accent-2), var(--accent-3), var(--accent));
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: pan 8s linear infinite;
+}
+@keyframes pan {
+  to { background-position: 300% 0; }
+}
+
+/* 主要按鈕：漸層＋光暈＋按壓回饋 */
+.btn-glow {
+  background: linear-gradient(120deg, var(--accent), var(--accent-2));
+  background-size: 200% 100%;
+  color: var(--accent-fg);
+  font-weight: 700;
+  box-shadow: 0 6px 20px rgb(var(--glow) / 0.35);
+  transition: transform 0.15s ease, box-shadow 0.25s ease, background-position 0.5s ease, filter 0.2s;
+}
+.btn-glow:hover { background-position: 100% 0; box-shadow: 0 10px 28px rgb(var(--glow) / 0.5); transform: translateY(-1px); }
+.btn-glow:active { transform: scale(0.96); }
+.btn-glow:disabled { filter: grayscale(0.4) opacity(0.7); transform: none; }
+
+/* 次要按鈕／小標籤的按壓回饋 */
+.press { transition: transform 0.12s ease, border-color 0.2s, background-color 0.2s, color 0.2s; }
+.press:active { transform: scale(0.94); }
+
+/* 玻璃質感卡片 */
+.glass {
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+}
+
+/* 推薦卡片：浮起、漸層邊框光暈、海報放大 */
+.lift {
+  position: relative;
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.3s;
+}
+.lift::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2), var(--accent-3));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .lift:hover { transform: translateY(-6px); box-shadow: 0 18px 40px rgb(var(--glow) / 0.22); }
+  .lift:hover::before { opacity: 1; }
+  .lift:hover .poster-zoom img,
+  .group:hover .poster-zoom img { transform: scale(1.07); }
+  .group:hover .poster-shadow { box-shadow: var(--poster-glow), 0 14px 34px rgb(var(--glow) / 0.3); }
+}
+.poster-zoom img { transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* 喜好分數徽章 */
+.badge-match {
+  background: linear-gradient(120deg, var(--accent), var(--accent-2));
+  color: var(--accent-fg);
+  box-shadow: 0 0 0 0 rgb(var(--glow) / 0.5);
+  animation: pulse 2.4s ease-out infinite;
+}
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 rgb(var(--glow) / 0.45); }
+  70%, 100% { box-shadow: 0 0 0 8px rgb(var(--glow) / 0); }
+}
+
+/* 依序淡入上升：style={{ "--i": 序號 }} */
+.rise {
+  opacity: 0;
+  animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  animation-delay: calc(var(--i, 0) * 80ms);
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(18px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 換頁淡入 */
+.page-enter { animation: page 0.45s ease-out; }
+@keyframes page {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 載入骨架的流光 */
+.shimmer {
+  background: linear-gradient(100deg, var(--surface-2) 30%, color-mix(in srgb, var(--surface-2) 60%, var(--text) 8%) 50%, var(--surface-2) 70%);
+  background-size: 300% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -150% 0; }
+}
+
+/* 漂浮裝飾 */
+.float { animation: float 6s ease-in-out infinite; }
+@keyframes float {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  50% { transform: translateY(-12px) rotate(6deg); }
+}
+
+/* 標誌的膠卷盤慢慢轉 */
+.spin-slow { display: inline-block; animation: spin 9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* 首頁主視覺的聚光燈掃過 */
+.spotlight { position: relative; overflow: hidden; isolation: isolate; }
+.spotlight::after {
+  content: "";
+  position: absolute;
+  inset: -50%;
+  background: conic-gradient(from 200deg at 50% 50%, transparent 0deg, rgb(var(--glow) / 0.16) 25deg, transparent 50deg);
+  animation: sweep 9s linear infinite;
+  z-index: -1;
+}
+@keyframes sweep { to { transform: rotate(360deg); } }
+
+/* 建檔卡片：滑出與彈入 */
+.pop-in { animation: pop 0.45s cubic-bezier(0.2, 1.2, 0.3, 1); }
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.85) translateY(20px); }
+  to { opacity: 1; transform: none; }
+}
+.fly-like { animation: fly-right 0.32s ease-in forwards; }
+.fly-dislike { animation: fly-left 0.32s ease-in forwards; }
+.fly-skip { animation: fly-down 0.32s ease-in forwards; }
+@keyframes fly-right { to { opacity: 0; transform: translateX(120%) rotate(18deg); } }
+@keyframes fly-left { to { opacity: 0; transform: translateX(-120%) rotate(-18deg); } }
+@keyframes fly-down { to { opacity: 0; transform: translateY(40%) scale(0.85); } }
+
+/* 進度條光澤 */
+.bar-gradient {
+  background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--accent-3));
+  box-shadow: 0 0 12px rgb(var(--glow) / 0.6);
+}
+
+/* 選中時的小彈跳 */
+.bounce-in { animation: bounce 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes bounce {
+  from { transform: scale(0.85); }
+  to { transform: scale(1); }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .rise { opacity: 1; }
   * {
     transition: none !important;
     animation: none !important;

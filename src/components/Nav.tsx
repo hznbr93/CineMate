@@ -27,10 +27,11 @@ function NavView({ path }: { path: string | null }) {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur">
+      <header className="glass sticky top-0 z-30 border-x-0 border-t-0">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
-          <Link href="/" className="font-display text-lg font-bold tracking-wide">
-            <span className="neon-text text-accent">影伴</span> CineMate
+          <Link href="/" className="font-display flex items-center gap-2 text-lg font-bold tracking-wide">
+            <span aria-hidden className="spin-slow text-xl text-accent">✷</span>
+            <span className="text-gradient">影伴</span> CineMate
           </Link>
           <nav className="ml-auto hidden gap-1 md:flex" aria-label="主要導覽">
             {LINKS.map((l) => (
@@ -38,7 +39,7 @@ function NavView({ path }: { path: string | null }) {
                 key={l.href}
                 href={l.href}
                 className={`rounded-full px-3 py-1.5 text-sm transition ${
-                  active(l.href) ? "bg-accent text-accent-fg" : "text-muted hover:text-fg"
+                  active(l.href) ? "btn-glow" : "press text-muted hover:bg-surface-2 hover:text-fg"
                 }`}
               >
                 {l.label}
@@ -49,15 +50,16 @@ function NavView({ path }: { path: string | null }) {
       </header>
       <nav
         aria-label="底部導覽"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-surface/95 backdrop-blur md:hidden"
+        className="glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-x-0 border-b-0 md:hidden"
       >
         {LINKS.map((l) => (
           <Link
             key={l.href}
             href={l.href}
-            className={`flex flex-col items-center gap-0.5 py-2 text-[11px] ${active(l.href) ? "text-accent" : "text-muted"}`}
+            className={`press relative flex flex-col items-center gap-0.5 py-2 text-[11px] ${active(l.href) ? "text-accent" : "text-muted"}`}
           >
-            <span aria-hidden className="text-base leading-none">{l.icon}</span>
+            {active(l.href) && <span aria-hidden className="bar-gradient absolute inset-x-5 top-0 h-0.5 rounded-full" />}
+            <span aria-hidden className={`text-base leading-none ${active(l.href) ? "bounce-in" : ""}`}>{l.icon}</span>
             {l.label}
           </Link>
         ))}

@@ -28,12 +28,17 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="antialiased">
+        <div className="aurora" aria-hidden>
+          <span />
+          <span />
+          <span />
+        </div>
         <StoreProvider>
           <Suspense fallback={<NavFallback />}>
             <Nav />
           </Suspense>
           {demo && (
-            <div className="border-b border-line bg-surface-2 px-4 py-2 text-center text-xs text-muted">
+            <div className="glass border-x-0 border-t-0 px-4 py-2 text-center text-xs text-muted">
               示範模式：尚未設定 TMDB 金鑰，目前使用內建示範資料，評分、平台與上映狀態僅供展示。
             </div>
           )}

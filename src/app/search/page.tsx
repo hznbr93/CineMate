@@ -77,12 +77,12 @@ export default function SearchPage() {
     }
   }
 
-  const tab = (on: boolean) => `rounded-full px-4 py-1.5 text-sm ${on ? "bg-accent text-accent-fg" : "text-muted hover:text-fg"}`;
+  const tab = (on: boolean) => `rounded-full px-4 py-1.5 text-sm ${on ? "btn-glow" : "text-muted hover:text-fg"}`;
   const select = "rounded-[var(--radius)] border border-line bg-surface px-3 py-2 text-sm";
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-3xl font-bold">找片</h1>
+      <h1 className="font-display text-gradient text-3xl font-black md:text-4xl">找片</h1>
 
       <div className="inline-flex rounded-full border border-line p-1" role="tablist">
         <button role="tab" aria-selected={mode === "mood"} className={tab(mode === "mood")} onClick={() => setMode("mood")}>
@@ -144,7 +144,7 @@ export default function SearchPage() {
                 </option>
               ))}
             </select>
-            <button disabled={busy} className="rounded-[var(--radius)] bg-accent px-5 py-2 font-bold text-accent-fg">
+            <button disabled={busy} className="btn-glow rounded-[var(--radius)] px-5 py-2">
               {busy ? "搜尋中…" : "搜尋"}
             </button>
           </form>

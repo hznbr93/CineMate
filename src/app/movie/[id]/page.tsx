@@ -52,20 +52,29 @@ async function MovieDetail({ params }: Props) {
 
   return (
     <div className="space-y-10">
-      <Link href="/" className="text-sm text-muted hover:text-accent">
+      {movie.backdrop && (
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[70vh] overflow-hidden">
+          {/* eslint-disable-next-line @next/next/no-img-element -- 純裝飾的模糊背景，不需要圖片最佳化 */}
+          <img src={movie.backdrop} alt="" className="page-enter h-full w-full scale-110 object-cover opacity-40 blur-sm" />
+          <div className="absolute inset-0 bg-gradient-to-b from-bg/40 via-bg/75 to-bg" />
+        </div>
+      )}
+      <Link href="/" className="press inline-block text-sm text-muted hover:text-accent">
         ← 回到今晚推薦
       </Link>
 
       <section className="grid gap-8 md:grid-cols-[260px_1fr]">
-        <Poster movie={movie} priority className="mx-auto w-52 md:w-full" />
+        <div className="pop-in mx-auto w-52 md:w-full">
+          <Poster movie={movie} priority className="ring-1 ring-white/10" />
+        </div>
         <div className="space-y-5">
           <div>
-            <h1 className="font-display neon-text text-3xl font-bold md:text-4xl">{movie.title}</h1>
+            <h1 className="font-display text-gradient text-4xl font-black md:text-5xl">{movie.title}</h1>
             {movie.originalTitle !== movie.title && <p className="mt-1 text-muted">{movie.originalTitle}</p>}
           </div>
 
           {inTheaters && (
-            <Link href="/theaters" className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-bold text-accent-fg">
+            <Link href="/theaters" className="inline-flex items-center gap-2 btn-glow rounded-full px-4 py-2 text-sm">
               🎬 院線上映中，查附近影城場次 →
             </Link>
           )}

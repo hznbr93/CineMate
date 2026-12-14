@@ -5,6 +5,7 @@ import type { Recommendation, SearchIntent } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import { RecCard } from "@/components/RecCard";
 import { MoodSearch } from "@/components/MoodSearch";
+import { SkeletonCards } from "@/components/Skeleton";
 
 export default function Home() {
   const router = useRouter();
@@ -53,9 +54,17 @@ export default function Home() {
 
   return (
     <div>
-      <section className="mb-6">
+      <section className="glass spotlight relative mb-6 overflow-hidden rounded-[calc(var(--radius)*1.5)] px-5 py-7 md:px-8 md:py-10">
+        <div aria-hidden className="pointer-events-none absolute inset-y-0 right-4 hidden items-center gap-4 text-4xl md:flex">
+          <span className="float">🎬</span>
+          <span className="float" style={{ animationDelay: "-2s" }}>🍿</span>
+          <span className="float" style={{ animationDelay: "-4s" }}>✨</span>
+        </div>
         <p className="text-sm text-muted">{greeting}，今天想看什麼？</p>
-        <h1 className="font-display neon-text mt-1 text-3xl font-bold">今晚推薦 5 部</h1>
+        <h1 className="font-display mt-2 text-4xl font-black tracking-tight md:text-5xl">
+          今晚推薦 <span className="text-gradient">5 部</span>
+        </h1>
+        <p className="mt-3 max-w-xl text-sm text-muted md:text-base">依你的口味和訂閱的平台挑選，每部都告訴你為什麼適合你。</p>
       </section>
 
       <MoodSearch
@@ -66,22 +75,23 @@ export default function Home() {
         }}
       />
 
-      {loading && !items && <p className="py-16 text-center text-muted">正在為你挑片…</p>}
+      {loading && !items && <SkeletonCards />}
       {items && items.length === 0 && (
-        <p className="rounded-[var(--radius)] border border-line bg-surface p-6 text-center text-muted">
+        <p className="glass rounded-[var(--radius)] p-6 text-center text-muted">
           沒有找到符合條件的片。試試換個說法，或到「設定」放寬平台條件。
         </p>
       )}
 
-      <div className={`grid gap-4 md:grid-cols-3 lg:grid-cols-5 ${loading ? "opacity-50" : ""}`}>
+      <div className={`grid gap-4 transition-opacity duration-300 md:grid-cols-3 lg:grid-cols-5 ${loading ? "pointer-events-none opacity-40" : ""}`}>
         {items?.map((rec, i) => (
-          <RecCard key={rec.movie.id} rec={rec} priority={i < 5} onDismiss={(id) => setItems((l) => l?.filter((r) => r.movie.id !== id) ?? null)} />
+          <RecCard key={rec.movie.id} rec={rec} index={i} priority={i < 5} onDismiss={(id) => setItems((l) => l?.filter((r) => r.movie.id !== id) ?? null)} />
         ))}
       </div>
 
       <div className="mt-8 flex justify-center">
-        <button onClick={() => setBatch((b) => b + 1)} disabled={loading} className="rounded-full border border-accent px-6 py-2.5 text-accent hover:bg-accent hover:text-accent-fg">
-          ↻ 換一批
+        <button onClick={() => setBatch((b) => b + 1)} disabled={loading} className="btn-glow group rounded-full px-7 py-3">
+          <span aria-hidden className={`mr-1.5 inline-block transition-transform duration-500 group-hover:rotate-180 ${loading ? "animate-spin" : ""}`}>↻</span>
+          換一批
         </button>
       </div>
     </div>

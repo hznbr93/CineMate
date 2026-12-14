@@ -16,7 +16,7 @@ const THEMES: { id: ThemeName; name: string; desc: string }[] = [
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-4 rounded-[var(--radius)] border border-line bg-surface p-5">
+    <section className="space-y-4 glass rounded-[var(--radius)] p-5">
       <h2 className="font-display text-xl font-bold">{title}</h2>
       {children}
     </section>
@@ -68,7 +68,7 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-3xl font-bold">設定</h1>
+      <h1 className="font-display text-gradient text-3xl font-black md:text-4xl">設定</h1>
 
       <Section title="帳號">
         {!cloud ? (
@@ -85,7 +85,7 @@ export default function SettingsPage() {
         ) : (
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-sm text-muted">目前未登入，資料只存在這台裝置。</p>
-            <Link href="/login" className="rounded-full bg-accent px-4 py-1.5 text-sm font-bold text-accent-fg">
+            <Link href="/login" className="btn-glow rounded-full px-4 py-1.5 text-sm">
               登入／註冊
             </Link>
           </div>
@@ -130,7 +130,7 @@ export default function SettingsPage() {
                 key={p.id}
                 onClick={() => togglePlatform(p.id)}
                 aria-pressed={on}
-                className={`rounded-full border px-4 py-1.5 text-sm ${on ? "border-accent bg-accent text-accent-fg" : "border-line"}`}
+                className={`press rounded-full border px-4 py-1.5 text-sm ${on ? "bounce-in btn-glow border-transparent" : "border-line"}`}
               >
                 {on ? "✓ " : ""}
                 {p.name}

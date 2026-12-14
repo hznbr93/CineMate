@@ -51,7 +51,7 @@ export default function ListsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="font-display text-3xl font-bold">我的片單</h1>
+      <h1 className="font-display text-gradient text-3xl font-black md:text-4xl">我的片單</h1>
 
       <div className="flex flex-wrap gap-2" role="tablist">
         {TABS.map((t) => (
@@ -60,7 +60,7 @@ export default function ListsPage() {
             role="tab"
             aria-selected={tab === t.key}
             onClick={() => setTab(t.key)}
-            className={`rounded-full border px-4 py-1.5 text-sm ${tab === t.key ? "border-accent bg-accent text-accent-fg" : "border-line text-muted"}`}
+            className={`press rounded-full border px-4 py-1.5 text-sm ${tab === t.key ? "bounce-in btn-glow border-transparent" : "border-line text-muted"}`}
           >
             {t.label}（{count(t.key)}）
           </button>
@@ -68,7 +68,7 @@ export default function ListsPage() {
       </div>
 
       {ids.length === 0 ? (
-        <div className="rounded-[var(--radius)] border border-line bg-surface p-8 text-center text-muted">
+        <div className="glass rounded-[var(--radius)] p-8 text-center text-muted">
           <p>{current.empty}</p>
           <Link href="/" className="mt-4 inline-block text-accent">
             去看今晚推薦 →

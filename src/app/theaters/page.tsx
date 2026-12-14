@@ -52,12 +52,12 @@ export default function TheatersPage() {
   return (
     <div className="space-y-10">
       <section>
-        <h1 className="font-display text-3xl font-bold">院線雷達</h1>
+        <h1 className="font-display text-gradient text-3xl font-black md:text-4xl">院線雷達</h1>
         <p className="mt-1 text-muted">現在台灣戲院上映中的片，依你的口味排序；場次與訂票請到影城官網。</p>
         {demo && <p className="mt-2 text-xs text-muted">示範模式：上映清單為示範資料。</p>}
       </section>
 
-      <section className="space-y-4 rounded-[var(--radius)] border border-line bg-surface p-5">
+      <section className="space-y-4 glass rounded-[var(--radius)] p-5">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="font-display text-xl font-bold">找影城</h2>
           <select
@@ -80,10 +80,10 @@ export default function TheatersPage() {
         </div>
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {CINEMA_CHAINS.map((c) => (
-            <li key={c.id} className="flex flex-col gap-2 rounded-[var(--radius)] border border-line bg-surface-2 p-3">
+            <li key={c.id} className="glass lift flex flex-col gap-2 rounded-[var(--radius)] p-3">
               <span className="font-bold">{c.name}</span>
               <div className="flex flex-wrap gap-2 text-xs">
-                <a href={c.url} target="_blank" rel="noopener noreferrer" className="rounded-full bg-accent px-3 py-1 font-bold text-accent-fg">
+                <a href={c.url} target="_blank" rel="noopener noreferrer" className="btn-glow rounded-full px-3 py-1">
                   官網查場次 ↗
                 </a>
                 <a href={mapsSearchUrl(`${city ?? ""} ${c.name}`.trim())} target="_blank" rel="noopener noreferrer" className="rounded-full border border-line px-3 py-1">

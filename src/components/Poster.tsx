@@ -5,7 +5,7 @@ import type { Movie } from "@/lib/types";
 export function Poster({ movie, className = "", priority = false }: { movie: Movie; className?: string; priority?: boolean }) {
   if (movie.poster) {
     return (
-      <div className={`relative aspect-[2/3] overflow-hidden rounded-[var(--radius)] bg-surface-2 poster-shadow ${className}`}>
+      <div className={`poster-zoom relative aspect-[2/3] overflow-hidden rounded-[var(--radius)] bg-surface-2 poster-shadow ${className}`}>
         <Image src={movie.poster} alt={`${movie.title} 海報`} fill sizes="(max-width: 768px) 45vw, 220px" className="object-cover" priority={priority} unoptimized />
       </div>
     );

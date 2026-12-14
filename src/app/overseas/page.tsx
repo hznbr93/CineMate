@@ -35,12 +35,12 @@ export default function OverseasPage() {
   }, [ready]);
 
   const shown = items?.filter((r) => country === "ALL" || r.movie.foreignRelease?.country === country);
-  const chip = (on: boolean) => `rounded-full border px-4 py-1.5 text-sm ${on ? "border-accent bg-accent text-accent-fg" : "border-line text-muted"}`;
+  const chip = (on: boolean) => `press rounded-full border px-4 py-1.5 text-sm ${on ? "bounce-in btn-glow border-transparent" : "border-line text-muted"}`;
 
   return (
     <div className="space-y-6">
       <section>
-        <h1 className="font-display text-3xl font-bold">海外好片雷達</h1>
+        <h1 className="font-display text-gradient text-3xl font-black md:text-4xl">海外好片雷達</h1>
         <p className="mt-1 text-muted">近一年在美國、日本、韓國、英國上映且口碑好，但台灣還沒上映、也還沒上串流的片。</p>
         {demo && <p className="mt-2 text-xs text-muted">示範模式：上映日期與台灣上映狀態為示範資料。</p>}
       </section>
@@ -81,7 +81,7 @@ export default function OverseasPage() {
                   <button
                     onClick={() => update(actions.notify(rec.movie.id, !on))}
                     aria-pressed={on}
-                    className={`w-full rounded-full border px-3 py-1.5 text-xs ${on ? "border-accent bg-accent text-accent-fg" : "border-accent text-accent"}`}
+                    className={`w-full rounded-full border px-3 py-1.5 text-xs ${on ? "bounce-in btn-glow border-transparent" : "border-accent text-accent"}`}
                   >
                     {on ? "🔔 已追蹤，台灣上映會通知你" : "🔔 台灣上了通知我"}
                   </button>
