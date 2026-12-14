@@ -7,6 +7,7 @@ const LINKS = [
   { href: "/", label: "今晚", icon: "★" },
   { href: "/search", label: "找片", icon: "⌕" },
   { href: "/theaters", label: "院線", icon: "▣" },
+  { href: "/boxoffice", label: "熱門", icon: "▲" },
   { href: "/overseas", label: "海外", icon: "✈" },
   { href: "/lists", label: "片單", icon: "☰" },
   { href: "/settings", label: "設定", icon: "⚙" },
@@ -54,7 +55,7 @@ function NavView({ path }: { path: string | null }) {
       </header>
       <nav
         aria-label="底部導覽"
-        className="glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-x-0 border-b-0 md:hidden"
+        className="glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-7 border-x-0 border-b-0 md:hidden"
       >
         {LINKS.map((l) => (
           <Link

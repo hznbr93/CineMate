@@ -81,3 +81,25 @@ export interface UserState extends TasteProfile {
   city: string | null;
   updatedAt: string;
 }
+
+/** 票房榜的一筆 */
+export interface BoxOfficeItem {
+  rank: number;
+  name: string;
+  releaseDate: string;
+  country: string;
+  /** 這段期間的票房（新台幣） */
+  amount: number;
+  tickets: number;
+  totalAmount: number;
+  theaters: number;
+  movie: Movie | null;
+}
+
+/** period：兩份快照相減的真正期間票房；newReleases：資料還不夠時，近期上映新片的累計票房 */
+export interface BoxOfficeBoard {
+  mode: "period" | "newReleases";
+  from: string;
+  to: string;
+  items: BoxOfficeItem[];
+}

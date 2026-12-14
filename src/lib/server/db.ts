@@ -53,6 +53,18 @@ export function getDb(): DB {
     );
 
     -- 海外好片雷達：使用者回報「台灣其實看得到」的片，之後不再列出
+    -- 全國電影票房：官方只公布「累計」票房，每週存一份快照，相減得到單週、單月票房
+    CREATE TABLE IF NOT EXISTS boxoffice (
+      end_date      TEXT NOT NULL,
+      name          TEXT NOT NULL,
+      release_date  TEXT NOT NULL,
+      country       TEXT NOT NULL,
+      total_amounts INTEGER NOT NULL,
+      total_tickets INTEGER NOT NULL,
+      theater_count INTEGER NOT NULL,
+      PRIMARY KEY (end_date, name, release_date)
+    );
+
     CREATE TABLE IF NOT EXISTS overseas_reports (
       movie_id   INTEGER PRIMARY KEY,
       reports    INTEGER NOT NULL,

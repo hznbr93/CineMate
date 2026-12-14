@@ -266,6 +266,30 @@ export async function searchMovies(query: string): Promise<Movie[]> {
   return res.results.map(fromList);
 }
 
+/** 依中文片名與台灣上映年份找 TMDB 的片（票房榜用） */
+export async function findMovieByTitle(title: string, year: number): Promise<Movie | null> {
+  if (isDemoMode()) return null;
+  const norm = (t: string) => t.replace(/[\s:：·・，,!！?？「」『』\-—]/g, "").toLowerCase();
+  // 官方片名常比 TMDB 長（例如「庫洛魔法使 劇場版：被封印的卡片」），找不到時依序改用較短的片名
+  const queries = [
+    title.trim(),
+    title.replace(/劇場版|電影版|數位修復版|\d+週年/g, " ").trim(),
+    title.split(/[：:]/)[0].trim(),
+    title.split(/\s+/)[0].trim(),
+  ].filter((q, i, a) => q.length >= 2 && a.indexOf(q) === i);
+  for (const query of queries) {
+    try {
+      const res = await tmdb<Paged<TmdbListItem>>("/search/movie", { language: LANG, query, region: REGION }, DAY);
+      const list = res.results.map(fromList).filter((m) => !m.year || Math.abs(m.year - year) <= 2);
+      const hit = list.find((m) => norm(m.title) === norm(title)) ?? list[0];
+      if (hit) return (await getMovie(hit.id)) ?? hit;
+    } catch {
+      // 換下一個片名再試
+    }
+  }
+  return null;
+}
+
 export interface DiscoverOptions {
   genres?: number[];
   excludeGenres?: number[];
