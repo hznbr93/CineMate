@@ -17,7 +17,6 @@ function loadRecent(): string[] {
 export function MoodSearch({ active, onIntent }: { active: SearchIntent | null; onIntent: (i: SearchIntent | null) => void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [source, setSource] = useState<string | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
 
   // localStorage 只能在瀏覽器讀，掛載後再載入
@@ -46,7 +45,6 @@ export function MoodSearch({ active, onIntent }: { active: SearchIntent | null; 
     });
     const data = await res.json();
     setBusy(false);
-    setSource(data.source);
     onIntent(data.intent);
   }
 
@@ -78,7 +76,6 @@ export function MoodSearch({ active, onIntent }: { active: SearchIntent | null; 
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted">目前條件：</span>
           <span className="bounce-in rounded-full bg-accent/15 px-3 py-1 text-accent ring-1 ring-accent/40">{active.summary}</span>
-          {source === "rules" && <span className="text-xs text-muted">（未設定 AI 金鑰，使用關鍵字解析）</span>}
           <button
             onClick={() => {
               setText("");
