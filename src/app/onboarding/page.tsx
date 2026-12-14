@@ -119,7 +119,12 @@ export default function Onboarding() {
               {leaving === "like" && <span className="bounce-in absolute left-3 top-3 rotate-[-12deg] rounded-lg border-2 border-green-400 bg-black/50 px-3 py-1 text-lg font-black text-green-400">喜歡 👍</span>}
               {leaving === "dislike" && <span className="bounce-in absolute right-3 top-3 rotate-[12deg] rounded-lg border-2 border-red-400 bg-black/50 px-3 py-1 text-lg font-black text-red-400">不喜歡 👎</span>}
             </div>
-            <h2 className="mt-4 text-center text-xl font-bold">{current.title}</h2>
+            {current.tag && (
+              <p className="mt-4 text-center">
+                <span className="rounded-full bg-accent/15 px-3 py-0.5 text-xs text-accent ring-1 ring-accent/40">{current.tag}</span>
+              </p>
+            )}
+            <h2 className={`${current.tag ? "mt-2" : "mt-4"} text-center text-xl font-bold`}>{current.title}</h2>
             <div className="text-center">
               <MovieMeta movie={current} />
             </div>

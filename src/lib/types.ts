@@ -25,6 +25,8 @@ export interface Movie {
   keywords?: string[];
   providers?: Provider[];
   trailerKey?: string | null;
+  /** 口味建檔時標示的來源分組，例如「經典」「華語片」 */
+  tag?: string;
   /** 國外上映資訊（海外好片雷達用） */
   foreignRelease?: { country: string; date: string; twDate?: string | null } | null;
 }

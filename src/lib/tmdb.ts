@@ -166,28 +166,73 @@ export async function getPool(): Promise<Movie[]> {
   return [...map.values()];
 }
 
-/** 首次建檔用的 15 部代表作：盡量涵蓋不同類型 */
-export async function getOnboardingMovies(): Promise<Movie[]> {
-  const pool = isDemoMode()
-    ? DEMO_MOVIES
-    : await pages("/movie/top_rated", { language: LANG, region: REGION }, 3).then((l) =>
-        l.filter((m) => m.poster && m.voteCount > 2000),
-      );
+/** 從清單挑 n 部：依評分人數（知名度）排序，盡量避開已用過的主要類型 */
+function pickDiverse(list: Movie[], n: number, usedIds: Set<number>, usedGenres: Set<number>): Movie[] {
+  const sorted = list.filter((m) => m.poster && !usedIds.has(m.id)).sort((a, b) => b.voteCount - a.voteCount);
   const picked: Movie[] = [];
-  const usedGenres = new Set<number>();
-  const sorted = [...pool].sort((a, b) => b.voteCount - a.voteCount);
-  for (const m of sorted) {
-    if (picked.length >= 15) break;
-    const main = m.genres[0];
-    if (main !== undefined && usedGenres.has(main) && picked.length < 12) continue;
-    picked.push(m);
-    if (main !== undefined) usedGenres.add(main);
+  for (const strict of [true, false]) {
+    for (const m of sorted) {
+      if (picked.length >= n) break;
+      if (picked.includes(m)) continue;
+      const main = m.genres[0];
+      if (strict && main !== undefined && usedGenres.has(main)) continue;
+      picked.push(m);
+      if (main !== undefined) usedGenres.add(main);
+    }
   }
-  for (const m of sorted) {
-    if (picked.length >= 15) break;
-    if (!picked.includes(m)) picked.push(m);
-  }
+  for (const m of picked) usedIds.add(m.id);
   return picked;
+}
+
+/**
+ * 首次建檔用的 15 部片：混合不同族群容易看過的片，讓各年齡層都能快速表態。
+ * 經典 4、近年熱門 4、日本動畫 2、日韓電影 2、華語 3，交錯排列。
+ */
+export async function getOnboardingMovies(): Promise<Movie[]> {
+  if (isDemoMode()) {
+    const usedIds = new Set<number>();
+    return pickDiverse(DEMO_MOVIES, 15, usedIds, new Set());
+  }
+  const year = new Date().getFullYear();
+  const base = { language: LANG, region: REGION, sort_by: "vote_count.desc" };
+  const [classic, recent, anime, jk, chinese] = await Promise.all([
+    pages("/movie/top_rated", { language: LANG, region: REGION }, 3).then((l) =>
+      l.filter((m) => m.voteCount > 2000 && (m.year ?? year) <= year - 10),
+    ),
+    pages("/discover/movie", { ...base, "primary_release_date.gte": `${year - 3}-01-01`, "vote_count.gte": 800 }, 2),
+    pages("/discover/movie", { ...base, with_genres: 16, with_original_language: "ja", "vote_count.gte": 500 }, 1),
+    pages("/discover/movie", { ...base, without_genres: 16, with_original_language: "ja|ko", "vote_count.gte": 500 }, 1),
+    pages("/discover/movie", { ...base, with_original_language: "zh|cn", "vote_count.gte": 100 }, 2),
+  ]);
+
+  const usedIds = new Set<number>();
+  const usedGenres = new Set<number>();
+  // 名額小的組先挑，避免熱門類型被大組用完
+  const groups: { tag: string; movies: Movie[] }[] = [
+    { tag: "日本動畫", movies: pickDiverse(anime, 2, usedIds, usedGenres) },
+    { tag: "日韓電影", movies: pickDiverse(jk, 2, usedIds, usedGenres) },
+    { tag: "華語片", movies: pickDiverse(chinese, 3, usedIds, usedGenres) },
+    { tag: "近年熱門", movies: pickDiverse(recent, 4, usedIds, usedGenres) },
+    { tag: "經典", movies: pickDiverse(classic, 4, usedIds, usedGenres) },
+  ];
+
+  // 某組不足時，用經典與近年熱門補滿 15 部
+  const total = groups.reduce((n, g) => n + g.movies.length, 0);
+  if (total < 15) {
+    const extra = pickDiverse([...classic, ...recent], 15 - total, usedIds, new Set());
+    groups[4].movies.push(...extra);
+  }
+
+  // 交錯排列：經典、近年熱門、華語、日本動畫、日韓電影輪流出現
+  const order = [4, 3, 2, 0, 1].map((i) => groups[i]);
+  const out: Movie[] = [];
+  for (let round = 0; out.length < 15 && round < 15; round++) {
+    for (const g of order) {
+      const m = g.movies[round];
+      if (m && out.length < 15) out.push({ ...m, tag: g.tag });
+    }
+  }
+  return out;
 }
 
 export async function searchMovies(query: string): Promise<Movie[]> {
