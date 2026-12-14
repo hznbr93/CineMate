@@ -48,6 +48,7 @@ function freshness(m: Movie) {
 
 export function matchesIntent(m: Movie, intent: SearchIntent | null): boolean {
   if (!intent) return true;
+  if (intent.movies?.length && !intent.movies.includes(m.id)) return false;
   if (intent.genres.length && !intent.genres.some((g) => m.genres.includes(g))) return false;
   if (intent.excludeGenres.some((g) => m.genres.includes(g))) return false;
   if (intent.maxRuntime && m.runtime && m.runtime > intent.maxRuntime) return false;

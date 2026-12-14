@@ -16,12 +16,14 @@ export async function POST(req: Request) {
   const count = Math.min(20, Math.max(1, Math.floor(rawCount)));
   const platforms = profile.platforms ?? [];
 
+  // 主題片單有人工精選的片時，只從那些片裡挑（依使用者口味排序），不混入一般熱門片
+  const curated = intent?.movies?.length ? intent.movies : null;
   const [pool, known, extra, onPlatform] = await Promise.all([
-    getPool(),
+    curated ? Promise.resolve([] as Movie[]) : getPool(),
     getMovies(tasteIds(profile)),
-    intent ? discover(intent) : Promise.resolve([] as Movie[]),
+    curated ? getMovies(curated) : intent ? discover(intent) : Promise.resolve([] as Movie[]),
     // 直接找「在使用者的平台上看得到」的片，否則熱門片裡剛好在他平台上的很少
-    platforms.length ? discover({ ...(intent ?? {}), providers: platforms, minVotes: intent ? 10 : 100 }) : Promise.resolve([] as Movie[]),
+    platforms.length && !curated ? discover({ ...(intent ?? {}), providers: platforms, minVotes: intent ? 10 : 100 }) : Promise.resolve([] as Movie[]),
   ]);
   let candidates = dedupe([...onPlatform, ...extra, ...pool]);
 

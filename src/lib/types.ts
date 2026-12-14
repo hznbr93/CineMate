@@ -58,6 +58,8 @@ export interface SearchIntent {
   maxYear: number | null;
   languages: string[];
   keywords: string[];
+  /** 主題片單的人工精選電影（TMDB 編號）：有的話只從這些片裡挑 */
+  movies?: number[];
   summary: string;
 }
 
