@@ -273,19 +273,24 @@ export async function findMovieByTitle(title: string, year: number): Promise<Mov
   // 官方片名常比 TMDB 長（例如「庫洛魔法使 劇場版：被封印的卡片」），找不到時依序改用較短的片名
   // 官方片名常帶版本，例如「神力女超人(數位2D版)」「冰雪奇緣2 (英文版)」
   title = title.replace(/[（(][^）)]*[）)]/g, " ").replace(/\s+/g, " ").trim();
-  const queries = [
-    title,
-    title.replace(/劇場版|電影版|數位修復版|\d+週年/g, " ").trim(),
-    title.split(/[：:]/)[0].trim(),
-    title.split(/\s+/)[0].trim(),
-  ].filter((q, i, a) => q.length >= 2 && a.indexOf(q) === i);
+  // 前兩個是完整片名（可當「同名」比對），後兩個是截短的片名（只用來找、不算同名）
+  const full = [title, title.replace(/劇場版|電影版|數位修復版|\d+週年/g, " ").trim()];
+  const queries = [...full, title.split(/[：:]/)[0].trim(), title.split(/\s+/)[0].trim()].filter(
+    (q, i, a) => q.length >= 2 && a.indexOf(q) === i,
+  );
+  const names = new Set(full.map(norm));
   for (const query of queries) {
     try {
       const res = await tmdb<Paged<TmdbListItem>>("/search/movie", { language: LANG, query, region: REGION }, DAY);
-      const list = res.results.map(fromList).filter((m) => !m.year || Math.abs(m.year - year) <= 2);
-      // 片名完全相同優先，其次選上映年份最接近的（避免把 2023 的續集配成 2025 的下一集）
+      const all = res.results.map(fromList);
       const gap = (m: Movie) => Math.abs((m.year ?? year) - year);
-      const hit = list.find((m) => norm(m.title) === norm(title)) ?? [...list].sort((a, b) => gap(a) - gap(b))[0];
+      const byGap = (list: Movie[]) => [...list].sort((a, b) => gap(a) - gap(b))[0];
+      // 片名完全相同優先，不限年份（重映的老片，例如 2001 年的《神隱少女》2026 年重新上映）；
+      // 同名的有好幾部時選年份相差 2 年內最接近的；都差很多年（重映）就選最多人評分的經典片。
+      // 片名不同時才用年份最接近、相差 2 年內的（避免配到別集）
+      const near = (list: Movie[]) => byGap(list.filter((m) => gap(m) <= 2));
+      const exact = all.filter((m) => names.has(norm(m.title)));
+      const hit = near(exact) ?? [...exact].sort((a, b) => b.voteCount - a.voteCount)[0] ?? near(all);
       if (hit) return (await getMovie(hit.id)) ?? hit;
     } catch {
       // 換下一個片名再試

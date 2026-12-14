@@ -96,6 +96,8 @@ export interface BoxOfficeItem {
   totalAmount: number;
   theaters: number;
   movie: Movie | null;
+  /** 官方匯出資料的「金額變動(%)」：和上一期比；null 表示這期才上映 */
+  change?: number | null;
 }
 
 /** period：兩份快照相減的真正期間票房；newReleases：資料還不夠時，近期上映新片的累計票房；allTime：歷年累計排行 */
@@ -110,4 +112,25 @@ export interface BoxOfficeBoard {
   from: string;
   to: string;
   items: BoxOfficeItem[];
+  /** 資料來源：官方網站匯出的週／月票房（imported），或開放資料快照相減（snapshot） */
+  source?: "imported" | "snapshot";
+}
+
+/** scripts/import-boxoffice.py 從官方匯出檔產生的一期票房 */
+export interface ImportedPeriod {
+  kind: "week" | "month";
+  from: string;
+  to: string;
+  rows: {
+    name: string;
+    releaseDate: string;
+    country: string;
+    theaters: number;
+    amount: number;
+    amountChange: number;
+    tickets: number;
+    totalAmount: number;
+    totalTickets: number;
+    days: number;
+  }[];
 }

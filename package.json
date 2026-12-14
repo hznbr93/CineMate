@@ -1,6 +1,6 @@
 {
   "name": "cinemate",
-  "version": "0.17.3",
+  "version": "0.18.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -10,7 +10,8 @@
     "docs:sync": "node scripts/sync-docs.mjs",
     "prepare": "git config core.hooksPath .githooks",
     "reset-password": "node --no-warnings scripts/reset-password.mjs",
-    "share": "node scripts/share.mjs"
+    "share": "node scripts/share.mjs",
+    "import-boxoffice": "python -X utf8 scripts/import-boxoffice.py"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

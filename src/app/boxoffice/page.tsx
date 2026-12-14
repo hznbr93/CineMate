@@ -96,14 +96,29 @@ export default function BoxOfficePage() {
           {board.items.length === 0 && <p className="py-10 text-center text-muted">這段期間沒有票房資料。</p>}
           <ol className="space-y-3">
             {board.items.map((x) => (
-              <Row key={`${x.name}-${x.releaseDate}`} item={x} max={max} by={board.by} period={board.mode === "allTime" ? null : span(board)} />
+              <Row
+                key={`${x.name}-${x.releaseDate}`}
+                item={x}
+                max={max}
+                by={board.by}
+                period={board.mode === "allTime" ? null : span(board)}
+                prev={tab === "month" ? "上月" : "上週"}
+              />
             ))}
           </ol>
           <p className="text-xs text-muted">
-            資料截至 {data!.updated}（週日）。票房為新台幣，含全台戲院；上映未滿 7 天的片官方不列入統計。來源：
-            <a href="https://data.gov.tw/dataset/94224" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-              政府資料開放平臺「全國電影票房統計數據」
-            </a>
+            資料截至 {board.mode === "allTime" ? data!.updated : board.to}。票房為新台幣，含全台戲院
+            {tab === "month" ? "；當月上映未滿 7 天的片官方不列入月統計" : ""}
+            {board.source === "imported" ? "，箭頭是和" + (tab === "month" ? "上月" : "上週") + "比的票房金額變動" : ""}。來源：
+            {board.source === "imported" ? (
+              <a href="https://boxofficetw.tfai.org.tw/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                國家電影及視聽文化中心「全國電影票房統計」{tab === "month" ? "月" : "週"}票房官方資料
+              </a>
+            ) : (
+              <a href="https://data.gov.tw/dataset/94224" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                政府資料開放平臺「全國電影票房統計數據」
+              </a>
+            )}
             。
           </p>
         </>
@@ -112,8 +127,18 @@ export default function BoxOfficePage() {
   );
 }
 
-/** 名次升降：和上週比 */
-function Trend({ x }: { x: BoxOfficeItem }) {
+/** 升降：官方匯出資料用金額變動（%），快照資料用和上週比的名次 */
+function Trend({ x, prev }: { x: BoxOfficeItem; prev: string }) {
+  if (x.change === null) return <span className="rounded-full bg-accent/15 px-1.5 text-[0.625rem] font-bold text-accent ring-1 ring-accent/40">NEW</span>;
+  if (typeof x.change === "number") {
+    const up = x.change > 0;
+    return (
+      <span className={`whitespace-nowrap text-[0.625rem] font-bold ${up ? "text-emerald-400" : "text-rose-400"}`} title={`票房比${prev}${up ? "增加" : "減少"} ${Math.abs(x.change)}%`}>
+        {up ? "▲" : "▼"}
+        {Math.round(Math.abs(x.change))}%
+      </span>
+    );
+  }
   if (x.prevRank === undefined) return null;
   if (x.prevRank === null) return <span className="rounded-full bg-accent/15 px-1.5 text-[0.625rem] font-bold text-accent ring-1 ring-accent/40">NEW</span>;
   const d = x.prevRank - x.rank;
@@ -126,7 +151,7 @@ function Trend({ x }: { x: BoxOfficeItem }) {
   );
 }
 
-function Row({ item: x, max, by, period }: { item: BoxOfficeItem; max: number; by: BoxOfficeBoard["by"]; period: string | null }) {
+function Row({ item: x, max, by, period, prev }: { item: BoxOfficeItem; max: number; by: BoxOfficeBoard["by"]; period: string | null; prev: string }) {
   const v = by === "tickets" ? x.tickets : x.amount;
   const m = x.movie;
   const medal = x.rank <= 3 ? "text-gradient" : "text-muted";
@@ -141,7 +166,7 @@ function Row({ item: x, max, by, period }: { item: BoxOfficeItem; max: number; b
     <li className="glass lift flex items-center gap-3 rounded-[var(--radius)] p-3 sm:gap-4">
       <span className="flex w-8 shrink-0 flex-col items-center gap-0.5 sm:w-10">
         <span className={`font-display text-2xl font-black sm:text-3xl ${medal}`}>{x.rank}</span>
-        <Trend x={x} />
+        <Trend x={x} prev={prev} />
       </span>
       <div className="relative h-24 w-16 shrink-0 overflow-hidden rounded-lg bg-surface-2">
         {m?.poster ? (

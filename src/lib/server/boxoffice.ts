@@ -1,12 +1,15 @@
 import "server-only";
 import { dbEnabled, getDb } from "./db";
 import { findMovieByTitle } from "@/lib/tmdb";
-import type { BoxOfficeBoard, BoxOfficeItem } from "@/lib/types";
+import type { BoxOfficeBoard, BoxOfficeItem, ImportedPeriod } from "@/lib/types";
+import { IMPORTED_PERIODS } from "@/data/boxoffice";
 
 /**
  * 台灣全國電影票房（國家電影及視聽文化中心，政府資料開放平臺資料集 94224）。
  * 官方開放資料只有「2016 年至今的累計票房」，每週更新一次（資料截至上週日）。
  * 所以每週存一份快照，用「這週累計 − 上週累計」算出單週票房，「− 4 週前累計」算出單月票房。
+ * 另外可以匯入官方網站匯出的週／月票房檔（scripts/import-boxoffice.py），那是官方直接算好的數字，
+ * 同一期以匯入的為準；快照算得出更新的一期時才改用快照。
  */
 const SOURCE = "https://boxofficetw.tfai.org.tw/OpenData/statistic/since2016";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -132,6 +135,38 @@ async function enrich(list: Entry[], n = TOP, prevRank?: Map<string, number>): P
   }));
 }
 
+/** 最新一期匯入的官方週／月票房 */
+function latestImported(kind: ImportedPeriod["kind"]): ImportedPeriod | undefined {
+  return IMPORTED_PERIODS.filter((p) => p.kind === kind).sort((a, b) => b.to.localeCompare(a.to))[0];
+}
+
+/** 官方匯出檔直接排名（依金額）；這期才上映的片標 NEW，其他附上和上一期比的金額變動 */
+async function importedBoard(p: ImportedPeriod): Promise<BoxOfficeBoard> {
+  const top = [...p.rows].sort((a, b) => b.amount - a.amount).slice(0, TOP);
+  const movies = await Promise.all(top.map((x) => findMovieByTitle(x.name, Number(x.releaseDate.slice(0, 4)))));
+  return {
+    mode: "period",
+    by: "amount",
+    source: "imported",
+    month: p.kind === "month" ? Number(p.from.slice(5, 7)) : undefined,
+    from: p.from,
+    to: p.to,
+    items: top.map((x, i) => ({
+      rank: i + 1,
+      name: x.name,
+      releaseDate: x.releaseDate,
+      country: x.country,
+      amount: x.amount,
+      tickets: x.tickets,
+      totalAmount: x.totalAmount,
+      theaters: x.theaters,
+      movie: movies[i],
+      // 官方對上一期沒有資料的片填 0，這時不顯示變動
+      change: x.releaseDate >= p.from ? null : x.amountChange === 0 ? undefined : x.amountChange,
+    })),
+  };
+}
+
 /**
  * 當週十大電影：官方最新一週（週一～週日，7 天）依票房金額排名。
  * 需要剛好上一週的快照；有再上一週的快照時，順便算出上週名次（升降箭頭）。
@@ -140,6 +175,8 @@ async function enrich(list: Entry[], n = TOP, prevRank?: Map<string, number>): P
 async function weekBoard(latest: Snapshot): Promise<BoxOfficeBoard> {
   const from = addDays(latest.end, -6);
   const prev = snapshotAt(addDays(latest.end, -7));
+  const imported = latestImported("week");
+  if (imported && (!prev || imported.to >= latest.end)) return importedBoard(imported);
   if (prev) {
     const prev2 = snapshotAt(addDays(latest.end, -14));
     let prevRank: Map<string, number> | undefined;
@@ -147,7 +184,7 @@ async function weekBoard(latest: Snapshot): Promise<BoxOfficeBoard> {
       const last = deltas([...prev.values()], prev2).slice(0, TOP);
       prevRank = new Map(last.map((x, i) => [`${x.row.name}|${x.row.release_date}`, i + 1]));
     }
-    return { mode: "period", by: "amount", from, to: latest.end, items: await enrich(deltas(latest.rows, prev), TOP, prevRank) };
+    return { mode: "period", by: "amount", source: "snapshot", from, to: latest.end, items: await enrich(deltas(latest.rows, prev), TOP, prevRank) };
   }
   const list = latest.rows
     .filter((r) => r.release_date >= from)
@@ -165,6 +202,9 @@ async function weekBoard(latest: Snapshot): Promise<BoxOfficeBoard> {
 async function monthBoard(latest: Snapshot): Promise<BoxOfficeBoard> {
   const month = Number(latest.end.slice(5, 7));
   const monthStart = `${latest.end.slice(0, 7)}-01`;
+  const imported = latestImported("month");
+  // 匯入的月份已經是最新月份，或快照湊不出完整的月初起點時，用匯入的官方月票房
+  if (imported && imported.from >= monthStart) return importedBoard(imported);
   if (dbEnabled()) {
     const db = getDb();
     const before = db.prepare("SELECT MAX(end_date) AS e FROM boxoffice WHERE end_date < ? AND end_date >= ?").get(monthStart, addDays(monthStart, -7)) as {
@@ -173,6 +213,7 @@ async function monthBoard(latest: Snapshot): Promise<BoxOfficeBoard> {
     const inMonth = db.prepare("SELECT MIN(end_date) AS e FROM boxoffice WHERE end_date >= ? AND end_date < ?").get(monthStart, latest.end) as {
       e: string | null;
     };
+    if (imported && !before.e) return importedBoard(imported);
     const baseEnd = before.e ?? inMonth.e;
     const base = baseEnd ? snapshotAt(baseEnd) : null;
     if (base && baseEnd) {
@@ -181,12 +222,14 @@ async function monthBoard(latest: Snapshot): Promise<BoxOfficeBoard> {
         by: "amount",
         month,
         partial: !before.e,
+        source: "snapshot",
         from: addDays(baseEnd, 1),
         to: latest.end,
         items: await enrich(deltas(latest.rows, base)),
       };
     }
   }
+  if (imported) return importedBoard(imported);
   const list = latest.rows
     .filter((r) => r.release_date >= monthStart)
     .map((row) => ({ row, amount: row.total_amounts, tickets: row.total_tickets }))
