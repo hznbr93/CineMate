@@ -85,6 +85,8 @@ export interface UserState extends TasteProfile {
 /** 票房榜的一筆 */
 export interface BoxOfficeItem {
   rank: number;
+  /** 上週名次：undefined 表示沒有資料可比，null 表示上週不在前 10 名 */
+  prevRank?: number | null;
   name: string;
   releaseDate: string;
   country: string;
@@ -101,6 +103,10 @@ export interface BoxOfficeBoard {
   mode: "period" | "newReleases" | "allTime";
   /** 排名依據：票數（人次）或金額 */
   by: "tickets" | "amount";
+  /** 當月榜的月份（1～12） */
+  month?: number;
+  /** 當月榜：本站還沒有月初的快照，期間比整個月短 */
+  partial?: boolean;
   from: string;
   to: string;
   items: BoxOfficeItem[];

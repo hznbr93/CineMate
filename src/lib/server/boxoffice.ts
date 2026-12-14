@@ -51,7 +51,19 @@ async function fetchOfficial(): Promise<Snapshot> {
     total_tickets: x.TotalTickets,
     theater_count: x.TheaterCount,
   });
-  const rows = raw.List.filter((x) => x.ReleaseDate.slice(0, 10) >= since).map(toRow);
+  // 同片名、同上映日的多筆（不同發行商或版本）加總成一筆
+  const merged = new Map<string, Row>();
+  for (const r of raw.List.filter((x) => x.ReleaseDate.slice(0, 10) >= since).map(toRow)) {
+    const k = `${r.name}|${r.release_date}`;
+    const m = merged.get(k);
+    if (!m) merged.set(k, r);
+    else {
+      m.total_amounts += r.total_amounts;
+      m.total_tickets += r.total_tickets;
+      m.theater_count = Math.max(m.theater_count, r.theater_count);
+    }
+  }
+  const rows = [...merged.values()];
   const allTime = [...raw.List].sort((a, b) => b.TotalAmounts - a.TotalAmounts).slice(0, ALL_TIME_TOP).map(toRow);
   const snap = { end, rows, allTime };
   cache = { at: Date.now(), snap };
@@ -88,25 +100,27 @@ function snapshotAt(end: string): Map<string, Row> | null {
   return new Map(rows.map((r) => [`${r.name}|${r.release_date}`, r]));
 }
 
-/** 最接近目標日期、但不晚於它的快照日期（至少比最新的早 7 天） */
-function earlierEnd(latest: string, daysBack: number): string | null {
-  if (!dbEnabled()) return null;
-  const target = new Date(Date.parse(latest) - daysBack * DAY_MS).toISOString().slice(0, 10);
-  const maxEnd = new Date(Date.parse(latest) - 7 * DAY_MS).toISOString().slice(0, 10);
-  // 先找目標日期當天或之前最近的；沒有的話找目標之後、但至少早一週的（資料還不夠 4 週時）
-  const before = getDb().prepare("SELECT MAX(end_date) AS e FROM boxoffice WHERE end_date <= ?").get(target) as { e: string | null };
-  if (before.e) return before.e;
-  const after = getDb().prepare("SELECT MIN(end_date) AS e FROM boxoffice WHERE end_date <= ?").get(maxEnd) as { e: string | null };
-  return after.e;
-}
-
 const addDays = (d: string, n: number) => new Date(Date.parse(d) + n * DAY_MS).toISOString().slice(0, 10);
 
-async function enrich(list: { row: Row; amount: number; tickets: number }[], n = TOP): Promise<BoxOfficeItem[]> {
+type Entry = { row: Row; amount: number; tickets: number };
+
+/** 某個期間的票房：latest 累計 − base 累計（base 沒有這部片時視為 0，也就是期間內新上映） */
+function deltas(latest: Row[], base: Map<string, Row>): Entry[] {
+  return latest
+    .map((row) => {
+      const p = base.get(`${row.name}|${row.release_date}`);
+      return { row, amount: row.total_amounts - (p?.total_amounts ?? 0), tickets: row.total_tickets - (p?.total_tickets ?? 0) };
+    })
+    .filter((x) => x.amount > 0)
+    .sort((a, b) => b.amount - a.amount);
+}
+
+async function enrich(list: Entry[], n = TOP, prevRank?: Map<string, number>): Promise<BoxOfficeItem[]> {
   const top = list.slice(0, n);
   const movies = await Promise.all(top.map((x) => findMovieByTitle(x.row.name, Number(x.row.release_date.slice(0, 4)))));
   return top.map((x, i) => ({
     rank: i + 1,
+    prevRank: prevRank ? (prevRank.get(`${x.row.name}|${x.row.release_date}`) ?? null) : undefined,
     name: x.row.name,
     releaseDate: x.row.release_date,
     country: x.row.country,
@@ -118,36 +132,66 @@ async function enrich(list: { row: Row; amount: number; tickets: number }[], n =
   }));
 }
 
-/** 用兩份快照相減排名；沒有較早的快照時，改列近期上映新片的累計票房 */
-interface BoardOptions {
-  daysBack: number;
-  fallbackDays: number;
-  /** 依票數（人次）或金額排名 */
-  by: "tickets" | "amount";
-  /** 一定要剛好 daysBack 天前的快照（本週榜：期間必須正好 7 天） */
-  exact?: boolean;
+/**
+ * 當週十大電影：官方最新一週（週一～週日，7 天）依票房金額排名。
+ * 需要剛好上一週的快照；有再上一週的快照時，順便算出上週名次（升降箭頭）。
+ * 資料不足時，只列這 7 天內上映的新片（它們的累計票房全部落在這週，數字正確但不完整）。
+ */
+async function weekBoard(latest: Snapshot): Promise<BoxOfficeBoard> {
+  const from = addDays(latest.end, -6);
+  const prev = snapshotAt(addDays(latest.end, -7));
+  if (prev) {
+    const prev2 = snapshotAt(addDays(latest.end, -14));
+    let prevRank: Map<string, number> | undefined;
+    if (prev2) {
+      const last = deltas([...prev.values()], prev2).slice(0, TOP);
+      prevRank = new Map(last.map((x, i) => [`${x.row.name}|${x.row.release_date}`, i + 1]));
+    }
+    return { mode: "period", by: "amount", from, to: latest.end, items: await enrich(deltas(latest.rows, prev), TOP, prevRank) };
+  }
+  const list = latest.rows
+    .filter((r) => r.release_date >= from)
+    .map((row) => ({ row, amount: row.total_amounts, tickets: row.total_tickets }))
+    .sort((a, b) => b.amount - a.amount);
+  return { mode: "newReleases", by: "amount", from, to: latest.end, items: await enrich(list) };
 }
 
-async function board(latest: Snapshot, { daysBack, fallbackDays, by, exact }: BoardOptions): Promise<BoxOfficeBoard> {
-  const fromEnd = exact ? (snapshotAt(addDays(latest.end, -daysBack)) ? addDays(latest.end, -daysBack) : null) : earlierEnd(latest.end, daysBack);
-  const prev = fromEnd ? snapshotAt(fromEnd) : null;
-  const key = (x: { amount: number; tickets: number }) => (by === "tickets" ? x.tickets : x.amount);
-  if (prev && fromEnd) {
-    const list = latest.rows
-      .map((row) => {
-        const p = prev.get(`${row.name}|${row.release_date}`);
-        return { row, amount: row.total_amounts - (p?.total_amounts ?? 0), tickets: row.total_tickets - (p?.total_tickets ?? 0) };
-      })
-      .filter((x) => key(x) > 0)
-      .sort((a, b) => key(b) - key(a));
-    return { mode: "period", by, from: addDays(fromEnd, 1), to: latest.end, items: await enrich(list) };
+/**
+ * 當月十大電影：最新資料所在的月份，從月初到最新一週的票房。
+ * 官方以週（週一～週日）為單位，所以用「上個月最後一個週日」的快照當起點；
+ * 還沒有那份快照時，用本月最早的快照當起點（期間會短一點，頁面標示實際日期）；
+ * 連一份都沒有時，只列本月上映的新片。
+ */
+async function monthBoard(latest: Snapshot): Promise<BoxOfficeBoard> {
+  const month = Number(latest.end.slice(5, 7));
+  const monthStart = `${latest.end.slice(0, 7)}-01`;
+  if (dbEnabled()) {
+    const db = getDb();
+    const before = db.prepare("SELECT MAX(end_date) AS e FROM boxoffice WHERE end_date < ? AND end_date >= ?").get(monthStart, addDays(monthStart, -7)) as {
+      e: string | null;
+    };
+    const inMonth = db.prepare("SELECT MIN(end_date) AS e FROM boxoffice WHERE end_date >= ? AND end_date < ?").get(monthStart, latest.end) as {
+      e: string | null;
+    };
+    const baseEnd = before.e ?? inMonth.e;
+    const base = baseEnd ? snapshotAt(baseEnd) : null;
+    if (base && baseEnd) {
+      return {
+        mode: "period",
+        by: "amount",
+        month,
+        partial: !before.e,
+        from: addDays(baseEnd, 1),
+        to: latest.end,
+        items: await enrich(deltas(latest.rows, base)),
+      };
+    }
   }
-  const since = addDays(latest.end, -fallbackDays + 1);
   const list = latest.rows
-    .filter((r) => r.release_date >= since)
+    .filter((r) => r.release_date >= monthStart)
     .map((row) => ({ row, amount: row.total_amounts, tickets: row.total_tickets }))
-    .sort((a, b) => key(b) - key(a));
-  return { mode: "newReleases", by, from: since, to: latest.end, items: await enrich(list) };
+    .sort((a, b) => b.amount - a.amount);
+  return { mode: "newReleases", by: "amount", month, from: monthStart, to: latest.end, items: await enrich(list) };
 }
 
 /** 歷年排行：官方累計票房直接排序（資料從 2016 年開始） */
@@ -158,11 +202,6 @@ async function allTimeBoard(latest: Snapshot): Promise<BoxOfficeBoard> {
 
 export async function getBoxOffice(): Promise<{ week: BoxOfficeBoard; month: BoxOfficeBoard; allTime: BoxOfficeBoard; updated: string }> {
   const latest = await syncBoxOffice();
-  const [week, month, allTime] = await Promise.all([
-    // 本週：正好 7 天、依票數排名；資料不足時只列這 7 天內上映的新片
-    board(latest, { daysBack: 7, fallbackDays: 7, by: "tickets", exact: true }),
-    board(latest, { daysBack: 28, fallbackDays: 35, by: "amount" }),
-    allTimeBoard(latest),
-  ]);
+  const [week, month, allTime] = await Promise.all([weekBoard(latest), monthBoard(latest), allTimeBoard(latest)]);
   return { week, month, allTime, updated: latest.end };
 }

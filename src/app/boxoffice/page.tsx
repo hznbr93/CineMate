@@ -12,7 +12,9 @@ function money(n: number) {
   if (n >= 1e4) return `${Math.round(n / 1e4).toLocaleString("zh-TW")} 萬`;
   return n.toLocaleString("zh-TW");
 }
-const weeks = (b: BoxOfficeBoard) => Math.round((Date.parse(b.to) - Date.parse(b.from)) / 864e5 / 7);
+const CN_MONTH = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二"];
+/** 期間：12/7－12/13 */
+const span = (b: BoxOfficeBoard) => `${md(b.from)}－${md(b.to)}`;
 /** 今年的片只顯示月/日，往年的片加上年份 */
 const md = (d: string) =>
   `${d.slice(0, 4) === String(new Date().getFullYear()) ? "" : `${d.slice(0, 4)}/`}${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
@@ -51,10 +53,10 @@ export default function BoxOfficePage() {
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="期間">
         <button role="tab" aria-selected={tab === "week"} onClick={() => setTab("week")} className={chip(tab === "week")}>
-          本週票數
+          當週十大電影
         </button>
         <button role="tab" aria-selected={tab === "month"} onClick={() => setTab("month")} className={chip(tab === "month")}>
-          本月票房
+          {data?.month.month ? `${CN_MONTH[data.month.month]}月十大電影` : "當月十大電影"}
         </button>
         <button role="tab" aria-selected={tab === "allTime"} onClick={() => setTab("allTime")} className={chip(tab === "allTime")}>
           歷年 Top 50
@@ -72,26 +74,21 @@ export default function BoxOfficePage() {
                 ? `2016 年至 ${board.to}，全台累計票房最高的 50 部`
                 : board.mode === "period"
                   ? tab === "week"
-                    ? `${board.from} ～ ${board.to}（7 天），全台售出票數排行`
-                    : `${board.from} ～ ${board.to}，${weeks(board) === 1 ? "單週" : `近 ${weeks(board)} 週`}全台票房`
+                    ? `${span(board)}（週一～週日），全台票房前 10 名`
+                    : `${span(board)}，${CN_MONTH[board.month ?? 0]}月全台票房前 10 名${board.partial ? "（本站從這週開始記錄，月初那幾天還沒算進去）" : ""}`
                   : tab === "week"
-                    ? `${board.from} ～ ${board.to}（7 天）上映的新片，票數排行`
-                    : `${board.from} ～ ${board.to} 上映新片，上映至今的累計票房`}
+                    ? `${span(board)}（週一～週日）上映的新片，票房排行`
+                    : `${span(board)}，${CN_MONTH[board.month ?? 0]}月上映的新片，票房排行`}
             </p>
             {board.mode === "allTime" && (
               <p role="note" className="rounded-xl border border-line px-4 py-2 text-xs text-muted">
                 官方全國票房統計從 2016 年才開始，更早上映的片（例如《阿凡達》2009、《賽德克・巴萊》2011）不在這份資料裡。同一部片重新上映或分成不同版本（例如英文版、中文版）時，官方會分開計算。
               </p>
             )}
-            {board.mode === "newReleases" && tab === "week" && (
+            {board.mode === "newReleases" && (
               <p role="note" className="rounded-xl border border-line px-4 py-2 text-xs text-muted">
-                官方開放資料只公布「累計」票數，這 7 天的票數要用這週和上週的累計相減才算得出來。本站從 2026 年 12 月起每週記錄，官方下一次更新（通常每週一、二公布上週資料）後，就會列出所有上映中電影這 7 天的票數排行。
-                在那之前，先列出這 7 天內上映的新片：它們上映至今的票數全部落在這 7 天內，數字是正確的，但上映較久的片還沒有列入。
-              </p>
-            )}
-            {board.mode === "newReleases" && tab === "month" && (
-              <p role="note" className="rounded-xl border border-line px-4 py-2 text-xs text-muted">
-                官方開放資料只公布「累計」票房，單月票房要用前後幾週的資料相減才算得出來。本站從 2026 年 12 月起每週記錄，累積滿 4 週後就會顯示真正的本月票房；在那之前先列出近期上映新片的累計票房。
+                官方開放資料只公布「累計」票房，{tab === "week" ? "一週" : "一個月"}的票房要用前後兩週的累計相減才算得出來。本站從 2026 年 12 月起每週記錄，
+                官方開放資料下一次更新後，就會列出所有上映中電影的{tab === "week" ? "當週" : "當月"}票房前 10 名。在那之前，先列出這段期間上映的新片：它們的票房全部落在這段期間內，數字正確，但上映較久的片還沒有列入。
               </p>
             )}
           </div>
@@ -99,7 +96,7 @@ export default function BoxOfficePage() {
           {board.items.length === 0 && <p className="py-10 text-center text-muted">這段期間沒有票房資料。</p>}
           <ol className="space-y-3">
             {board.items.map((x) => (
-              <Row key={`${x.name}-${x.releaseDate}`} item={x} max={max} by={board.by} />
+              <Row key={`${x.name}-${x.releaseDate}`} item={x} max={max} by={board.by} period={board.mode === "allTime" ? null : span(board)} />
             ))}
           </ol>
           <p className="text-xs text-muted">
@@ -115,7 +112,21 @@ export default function BoxOfficePage() {
   );
 }
 
-function Row({ item: x, max, by }: { item: BoxOfficeItem; max: number; by: BoxOfficeBoard["by"] }) {
+/** 名次升降：和上週比 */
+function Trend({ x }: { x: BoxOfficeItem }) {
+  if (x.prevRank === undefined) return null;
+  if (x.prevRank === null) return <span className="rounded-full bg-accent/15 px-1.5 text-[0.625rem] font-bold text-accent ring-1 ring-accent/40">NEW</span>;
+  const d = x.prevRank - x.rank;
+  if (d === 0) return <span className="text-xs text-muted" title="名次和上週相同">＝</span>;
+  return (
+    <span className={`text-xs font-bold ${d > 0 ? "text-emerald-400" : "text-rose-400"}`} title={`上週第 ${x.prevRank} 名`}>
+      {d > 0 ? "↑" : "↓"}
+      {Math.abs(d)}
+    </span>
+  );
+}
+
+function Row({ item: x, max, by, period }: { item: BoxOfficeItem; max: number; by: BoxOfficeBoard["by"]; period: string | null }) {
   const v = by === "tickets" ? x.tickets : x.amount;
   const m = x.movie;
   const medal = x.rank <= 3 ? "text-gradient" : "text-muted";
@@ -128,7 +139,10 @@ function Row({ item: x, max, by }: { item: BoxOfficeItem; max: number; by: BoxOf
   );
   return (
     <li className="glass lift flex items-center gap-3 rounded-[var(--radius)] p-3 sm:gap-4">
-      <span className={`font-display w-8 shrink-0 text-center text-2xl font-black sm:w-10 sm:text-3xl ${medal}`}>{x.rank}</span>
+      <span className="flex w-8 shrink-0 flex-col items-center gap-0.5 sm:w-10">
+        <span className={`font-display text-2xl font-black sm:text-3xl ${medal}`}>{x.rank}</span>
+        <Trend x={x} />
+      </span>
       <div className="relative h-24 w-16 shrink-0 overflow-hidden rounded-lg bg-surface-2">
         {m?.poster ? (
           <Image src={m.poster} alt="" fill sizes="64px" className="object-cover" />
@@ -142,6 +156,7 @@ function Row({ item: x, max, by }: { item: BoxOfficeItem; max: number; by: BoxOf
           {m && m.rating > 0 && <span className="text-xs text-muted">★ {m.rating.toFixed(1)}</span>}
         </div>
         <p className="text-xs text-muted">
+          {period ? `${period} · ` : ""}
           {x.country} · {md(x.releaseDate)} 上映 · {x.theaters} 家戲院
         </p>
         <div className="flex items-center gap-2">
