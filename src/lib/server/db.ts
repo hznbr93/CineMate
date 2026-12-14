@@ -51,6 +51,13 @@ export function getDb(): DB {
       state      TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+
+    -- 海外好片雷達：使用者回報「台灣其實看得到」的片，之後不再列出
+    CREATE TABLE IF NOT EXISTS overseas_reports (
+      movie_id   INTEGER PRIMARY KEY,
+      reports    INTEGER NOT NULL,
+      updated_at TEXT NOT NULL
+    );
   `);
   return db;
 }

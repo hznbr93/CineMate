@@ -343,7 +343,6 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (x: T) => Promise<R
 export const OVERSEAS_YEARS = 20;
 export const OVERSEAS_PER_YEAR = 10;
 const OVERSEAS_PER_COUNTRY = 4; // 每年同一國最多幾部，避免整年都是美國片
-const IN_THEATERS_DAYS = 120; // 台灣上映不到這麼久，視為還在戲院看得到
 
 /** 台灣所有看片管道（訂閱、租借、購買、免費）的 TMDB 平台 id */
 async function allTwProviderIds(): Promise<number[]> {
@@ -358,7 +357,7 @@ async function allTwProviderIds(): Promise<number[]> {
  * TMDB 對舊片的台灣上映紀錄很不完整，無法可靠判斷「台灣是否上映過」，
  * 所以改用資料可靠的「台灣看片平台上都沒有」當條件，由 TMDB 直接排除。
  */
-export async function getOverseas(): Promise<{ movies: Movie[]; demo: boolean }> {
+export async function getOverseas(exclude: Set<number> = new Set()): Promise<{ movies: Movie[]; demo: boolean }> {
   if (isDemoMode()) {
     const movies = DEMO_OVERSEAS.map((o) => {
       const m = DEMO_MOVIES.find((x) => x.id === o.id)!;
@@ -367,7 +366,6 @@ export async function getOverseas(): Promise<{ movies: Movie[]; demo: boolean }>
     return { movies, demo: true };
   }
   const today = new Date().toISOString().slice(0, 10);
-  const recent = new Date(Date.now() - IN_THEATERS_DAYS * DAY * 1000).toISOString().slice(0, 10);
   const thisYear = Number(today.slice(0, 4));
   const years = Array.from({ length: OVERSEAS_YEARS }, (_, i) => thisYear - i);
   const without = (await allTwProviderIds()).join("|");
@@ -391,12 +389,12 @@ export async function getOverseas(): Promise<{ movies: Movie[]; demo: boolean }>
         without_watch_providers: without,
         sort_by: "popularity.desc",
       },
-      2,
+      3,
     );
-    // 評分依人數校正（人數少的往 6.5 拉），再挑最好的幾部去查詳細資料
+    // 評分依人數校正（人數少的往 6.5 拉），依序查詳細資料，湊滿一年的量就停
     const score = (m: Movie) => (m.voteCount * m.rating + 200 * 6.5) / (m.voteCount + 200);
-    const ranked = list.sort((a, b) => score(b) - score(a)).slice(0, OVERSEAS_PER_YEAR + 6);
-    const details = await mapLimit(ranked, 8, async (m) => {
+    const ranked = list.filter((m) => !exclude.has(m.id)).sort((a, b) => score(b) - score(a));
+    const check = async (m: Movie) => {
       try {
         const d = await detail(m.id);
         const country = d.origin_country?.find((c) => countries.has(c));
@@ -406,15 +404,20 @@ export async function getOverseas(): Promise<{ movies: Movie[]; demo: boolean }>
         const twDates = (d.release_dates?.results.find((r) => r.iso_3166_1 === REGION)?.release_dates ?? [])
           .map((r) => r.release_date.slice(0, 10))
           .sort();
-        // 最近才在台灣戲院上映的片，現在還看得到，排除
-        if (twDates.some((x) => x >= recent && x <= today)) return null;
-        const twDate = twDates.find((x) => x > today) ?? twDates.at(-1) ?? null;
+        // TMDB 的台灣平台資料不完整（例如《寄生上流》CATCHPLAY+ 有，TMDB 沒登記）；
+        // 在台灣戲院上映過的片，通常之後都會上串流或租借，一律視為看得到
+        if (twDates.some((x) => x <= today)) return null;
+        const twDate = twDates.find((x) => x > today) ?? null;
         const movie: Movie = { ...fromDetail(d), foreignRelease: { country, date: d.release_date || m.releaseDate || "", twDate } };
         return { movie, series: d.belongs_to_collection?.id ?? null };
       } catch {
         return null;
       }
-    });
+    };
+    const details: Awaited<ReturnType<typeof check>>[] = [];
+    for (let i = 0; i < ranked.length && details.filter(Boolean).length < OVERSEAS_PER_YEAR + 4; i += 10) {
+      details.push(...(await mapLimit(ranked.slice(i, i + 10), 10, check)));
+    }
     // 同系列一年只留一部；每國最多 4 部，不夠 10 部時再放寬
     const series = new Set<number>();
     const ok = details

@@ -10,8 +10,7 @@ const COUNTRIES = ["US", "JP", "KR", "GB"] as const;
 function twNote(twDate?: string | null) {
   const today = new Date().toISOString().slice(0, 10);
   if (!twDate) return "台灣串流、租借都看不到";
-  if (twDate > today) return `台灣預計 ${twDate} 上映`;
-  return `台灣曾於 ${twDate.slice(0, 4)} 年上映，現在串流、租借都看不到`;
+  return twDate > today ? `台灣預計 ${twDate} 上映` : "台灣串流、租借都看不到";
 }
 
 export default function OverseasPage() {
@@ -19,6 +18,15 @@ export default function OverseasPage() {
   const [items, setItems] = useState<Recommendation[] | null>(null);
   const [demo, setDemo] = useState(false);
   const [country, setCountry] = useState<string>("ALL");
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // 回報「台灣看得到」：存進伺服器，之後所有人的雷達都不再列出；本機先移除
+  const report = (id: number, title: string) => {
+    setItems((l) => l?.filter((r) => r.movie.id !== id) ?? null);
+    fetch("/api/radar/report", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) })
+      .then((r) => setNotice(r.ok ? `已回報《${title}》台灣看得到，謝謝！之後不會再列出。` : `已從這次的清單移除《${title}》。`))
+      .catch(() => setNotice(`已從這次的清單移除《${title}》。`));
+  };
 
   useEffect(() => {
     if (!ready) return;
@@ -59,7 +67,7 @@ export default function OverseasPage() {
     <div className="space-y-6">
       <section>
         <h1 className="font-display text-gradient text-3xl font-black md:text-4xl">海外好片雷達</h1>
-        <p className="mt-1 text-muted">近 20 年美國、日本、韓國、英國的口碑好片，目前在台灣的串流平台、租借、購買都看不到。每年精選 10 部，依年份由新到舊排列。</p>
+        <p className="mt-1 text-muted">近 20 年美國、日本、韓國、英國的口碑好片，台灣沒有上映紀錄，串流、租借、購買也都看不到。每年精選 10 部，依年份由新到舊排列。</p>
         {demo && <p className="mt-2 text-xs text-muted">示範模式：上映日期與台灣上映狀態為示範資料。</p>}
       </section>
 
@@ -77,6 +85,11 @@ export default function OverseasPage() {
       {!items && <p className="py-10 text-center text-muted">正在搜尋海外好片…（第一次載入要比對 20 年的片，約需 10～20 秒）</p>}
       {shown && shown.length === 0 && <p className="py-10 text-center text-muted">這個國家近 20 年的好片在台灣都看得到了，可以到「院線」或「今晚」找找看。</p>}
       {shown && shown.length > 0 && <p className="text-sm text-muted">共 {shown.length} 部，橫跨 {groups.length} 個年份</p>}
+      {notice && (
+        <p role="status" className="rounded-xl border border-line px-4 py-2 text-sm">
+          {notice}
+        </p>
+      )}
 
       {groups.map((g, gi) => (
         <section key={g.year} className="space-y-3" aria-labelledby={`year-${g.year}`}>
@@ -109,6 +122,12 @@ export default function OverseasPage() {
                     className={`w-full rounded-full border px-3 py-1.5 text-xs ${on ? "bounce-in btn-glow border-transparent" : "border-accent text-accent"}`}
                   >
                     {on ? "🔔 已追蹤，台灣能看時通知你" : "🔔 台灣能看時通知我"}
+                  </button>
+                  <button
+                    onClick={() => report(rec.movie.id, rec.movie.title)}
+                    className="w-full text-center text-xs text-muted underline underline-offset-2 hover:text-fg"
+                  >
+                    台灣其實看得到？回報
                   </button>
                 </div>
               }
