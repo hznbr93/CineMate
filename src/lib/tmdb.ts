@@ -323,72 +323,102 @@ export async function getNowPlaying(): Promise<{ movies: Movie[]; demo: boolean 
   return { movies, demo: false };
 }
 
-/** 海外好片：近 12 個月在美日韓英上映、評價好，但台灣尚未上映也沒有串流 */
+/** 同時最多 limit 個請求，避免一次對 TMDB 發出幾百個請求被擋 */
+async function mapLimit<T, R>(items: T[], limit: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
+/** 海外好片雷達涵蓋幾年 */
+export const OVERSEAS_YEARS = 20;
+const OVERSEAS_WINDOWS = 4; // 20 年切成 4 段，每段 5 年，避免結果全是近幾年的片
+const OVERSEAS_PER_WINDOW = 4; // 每個國家、每段最多幾部 → 每國最多 16 部
+
+/** 海外好片：近 20 年在美日韓英上映、評價好，但台灣尚未上映也沒有串流。依上映日期新到舊排序。 */
 export async function getOverseas(): Promise<{ movies: Movie[]; demo: boolean }> {
   if (isDemoMode()) {
     const movies = DEMO_OVERSEAS.map((o) => {
       const m = DEMO_MOVIES.find((x) => x.id === o.id)!;
       return { ...m, foreignRelease: { country: o.country, date: o.date } };
-    });
+    }).sort((a, b) => b.foreignRelease.date.localeCompare(a.foreignRelease.date));
     return { movies, demo: true };
   }
   const today = new Date();
-  const from = new Date(today.getTime() - 365 * DAY * 1000).toISOString().slice(0, 10);
   const to = today.toISOString().slice(0, 10);
-  const perCountry = await Promise.all(
-    OVERSEAS_COUNTRIES.map(async (country) => {
-      const list = await pages(
-        "/discover/movie",
-        {
-          language: LANG,
-          region: country,
-          with_origin_country: country,
-          sort_by: "popularity.desc",
-          // 用首次上映日，避免舊片重映被當成新片
-          "primary_release_date.gte": from,
-          "primary_release_date.lte": to,
-          "vote_average.gte": 6.8,
-          "vote_count.gte": 30,
-        },
-        3,
-      );
-      return list.slice(0, 25).map((m) => ({ m, country }));
-    }),
-  );
-  const candidates = new Map<number, { m: Movie; country: string }>();
-  for (const list of perCountry) for (const c of list) if (!candidates.has(c.m.id)) candidates.set(c.m.id, c);
+  const yearsAgo = (n: number) => {
+    const d = new Date(today);
+    d.setFullYear(d.getFullYear() - n);
+    return d.toISOString().slice(0, 10);
+  };
+  const span = OVERSEAS_YEARS / OVERSEAS_WINDOWS;
+  const windows = Array.from({ length: OVERSEAS_WINDOWS }, (_, w) => ({ w, from: yearsAgo(span * (w + 1)), to: w === 0 ? to : yearsAgo(span * w) }));
 
-  const checked = await Promise.all(
-    [...candidates.values()].map(async ({ m, country }): Promise<Movie | null> => {
-      try {
-        const d = await detail(m.id);
-        // 台灣已上映（日期在今天以前）或已上串流就排除；台灣「即將上映」的保留並標示日期
-        const twDates = (d.release_dates?.results.find((r) => r.iso_3166_1 === REGION)?.release_dates ?? [])
-          .map((r) => r.release_date.slice(0, 10))
-          .sort();
-        const twStream = d["watch/providers"]?.results?.[REGION]?.flatrate?.length;
-        if (twStream || twDates.some((x) => x <= to)) return null;
-        const local = d.release_dates?.results
-          .find((r) => r.iso_3166_1 === country)
-          ?.release_dates.map((r) => r.release_date.slice(0, 10))
-          .sort()[0];
-        return { ...fromDetail(d), foreignRelease: { country, date: local ?? m.releaseDate ?? "", twDate: twDates[0] ?? null } };
-      } catch {
-        return null;
-      }
-    }),
-  );
-  // 每個國家最多 6 部，避免單一國家佔滿
-  const perCountryCount = new Map<string, number>();
+  const jobs = OVERSEAS_COUNTRIES.flatMap((country) => windows.map((win) => ({ country, ...win })));
+  const lists = await mapLimit(jobs, 8, async ({ country, w, from, to: until }) => {
+    const list = await pages(
+      "/discover/movie",
+      {
+        language: LANG,
+        region: country,
+        with_origin_country: country,
+        sort_by: "popularity.desc",
+        // 用首次上映日，避免舊片重映被當成新片
+        "primary_release_date.gte": from,
+        "primary_release_date.lte": until,
+        "vote_average.gte": 6.8,
+        // 新片評分人數還少；舊片要求多一點，確保是公認的好片
+        "vote_count.gte": w === 0 ? 30 : 80,
+      },
+      // 美國熱門片幾乎都會在台灣上映，多翻一頁才找得到漏網之魚
+      country === "US" ? 3 : 1,
+    );
+    return list.map((m) => ({ m, country, w }));
+  });
+
+  const candidates = new Map<number, { m: Movie; country: string; w: number }>();
+  for (const list of lists) for (const c of list) if (!candidates.has(c.m.id)) candidates.set(c.m.id, c);
+
+  const checked = await mapLimit([...candidates.values()], 12, async ({ m, country, w }) => {
+    try {
+      const d = await detail(m.id);
+      // 台灣已上映（日期在今天以前）或已上串流就排除；台灣「即將上映」的保留並標示日期
+      const twDates = (d.release_dates?.results.find((r) => r.iso_3166_1 === REGION)?.release_dates ?? [])
+        .map((r) => r.release_date.slice(0, 10))
+        .sort();
+      const twStream = d["watch/providers"]?.results?.[REGION]?.flatrate?.length;
+      if (twStream || twDates.some((x) => x <= to)) return null;
+      const local = d.release_dates?.results
+        .find((r) => r.iso_3166_1 === country)
+        ?.release_dates.map((r) => r.release_date.slice(0, 10))
+        .sort()[0];
+      const movie: Movie = { ...fromDetail(d), foreignRelease: { country, date: local ?? m.releaseDate ?? "", twDate: twDates[0] ?? null } };
+      return { movie, w };
+    } catch {
+      return null;
+    }
+  });
+
+  // 每個國家、每 5 年一段，各取評分最高的幾部，讓 20 年間各時期都有代表作
+  const bucket = new Map<string, number>();
   const movies = checked
-    .filter((m): m is Movie => m !== null)
-    .sort((a, b) => b.rating - a.rating)
-    .filter((m) => {
-      const c = m.foreignRelease!.country;
-      const n = (perCountryCount.get(c) ?? 0) + 1;
-      perCountryCount.set(c, n);
-      return n <= 6;
-    });
+    .filter((x): x is { movie: Movie; w: number } => x !== null)
+    .sort((a, b) => b.movie.rating - a.movie.rating)
+    .filter(({ movie, w }) => {
+      const key = `${movie.foreignRelease!.country}:${w}`;
+      const n = (bucket.get(key) ?? 0) + 1;
+      bucket.set(key, n);
+      return n <= OVERSEAS_PER_WINDOW;
+    })
+    .map((x) => x.movie)
+    .sort((a, b) => (b.foreignRelease?.date ?? "").localeCompare(a.foreignRelease?.date ?? ""));
   return { movies, demo: false };
 }
 

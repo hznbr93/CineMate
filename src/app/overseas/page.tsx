@@ -34,14 +34,25 @@ export default function OverseasPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
-  const shown = items?.filter((r) => country === "ALL" || r.movie.foreignRelease?.country === country);
+  // 依海外上映日期由新到舊排序，再依年份分組
+  const dateOf = (r: Recommendation) => r.movie.foreignRelease?.date || r.movie.releaseDate || "";
+  const shown = items
+    ?.filter((r) => country === "ALL" || r.movie.foreignRelease?.country === country)
+    .sort((a, b) => dateOf(b).localeCompare(dateOf(a)));
+  const groups: { year: string; recs: Recommendation[] }[] = [];
+  for (const r of shown ?? []) {
+    const year = dateOf(r).slice(0, 4) || "年份未定";
+    const last = groups[groups.length - 1];
+    if (last?.year === year) last.recs.push(r);
+    else groups.push({ year, recs: [r] });
+  }
   const chip = (on: boolean) => `press rounded-full border px-4 py-1.5 text-sm ${on ? "bounce-in btn-glow border-transparent" : "border-line text-muted"}`;
 
   return (
     <div className="space-y-6">
       <section>
         <h1 className="font-display text-gradient text-3xl font-black md:text-4xl">海外好片雷達</h1>
-        <p className="mt-1 text-muted">近一年在美國、日本、韓國、英國上映且口碑好，但台灣還沒上映、也還沒上串流的片。</p>
+        <p className="mt-1 text-muted">近 20 年在美國、日本、韓國、英國上映且口碑好，但台灣還沒上映、也還沒上串流的片，依年份由新到舊排列。</p>
         {demo && <p className="mt-2 text-xs text-muted">示範模式：上映日期與台灣上映狀態為示範資料。</p>}
       </section>
 
@@ -56,18 +67,25 @@ export default function OverseasPage() {
         ))}
       </div>
 
-      {!items && <p className="py-10 text-center text-muted">正在搜尋海外好片…</p>}
-      {shown && shown.length === 0 && <p className="py-10 text-center text-muted">這個國家近一年的好片都已經在台灣上映或上架串流了，可以到「院線」或「今晚」找找看。</p>}
+      {!items && <p className="py-10 text-center text-muted">正在搜尋海外好片…（第一次載入要比對 20 年的片，約需 10～20 秒）</p>}
+      {shown && shown.length === 0 && <p className="py-10 text-center text-muted">這個國家近 20 年的好片都已經在台灣上映或上架串流了，可以到「院線」或「今晚」找找看。</p>}
+      {shown && shown.length > 0 && <p className="text-sm text-muted">共 {shown.length} 部，橫跨 {groups.length} 個年份</p>}
 
+      {groups.map((g, gi) => (
+        <section key={g.year} className="space-y-3" aria-labelledby={`year-${g.year}`}>
+          <h2 id={`year-${g.year}`} className="font-display flex items-baseline gap-3 border-b border-line pb-2 text-2xl font-black">
+            <span className="text-gradient">{g.year}</span>
+            <span className="text-sm font-normal text-muted">{g.recs.length} 部</span>
+          </h2>
       <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
-        {shown?.map((rec, i) => {
+        {g.recs.map((rec, i) => {
           const fr = rec.movie.foreignRelease;
           const on = state.notify.includes(rec.movie.id);
           return (
             <RecCard
               key={rec.movie.id}
               rec={rec}
-              priority={i < 5}
+              priority={gi === 0 && i < 5}
               onDismiss={(id) => setItems((l) => l?.filter((r) => r.movie.id !== id) ?? null)}
               extra={
                 <div className="space-y-2">
@@ -91,6 +109,8 @@ export default function OverseasPage() {
           );
         })}
       </div>
+        </section>
+      ))}
       <p className="text-xs text-muted">「通知我」目前會把片加進「片單 → 等台灣上映」，上映提醒將在之後版本推出。</p>
     </div>
   );
