@@ -319,6 +319,9 @@ export interface DiscoverOptions {
   minRating?: number | null;
   /** 只找在這些串流平台（台灣、訂閱制）上看得到的片 */
   providers?: number[];
+  /** 題材：TMDB 關鍵字編號（任一符合） */
+  topics?: number[];
+  excludeTopics?: number[];
   /** 自訂最低評分人數 */
   minVotes?: number;
 }
@@ -358,6 +361,8 @@ export async function discover(o: DiscoverOptions): Promise<Movie[]> {
             (o.languages?.length && o.languages.every((l) => SMALL_LANGS.has(l)) ? 0.2 : 1),
         ),
       "vote_average.gte": o.minRating ?? undefined,
+      with_keywords: o.topics?.join("|"),
+      without_keywords: o.excludeTopics?.join(","),
       with_genres: o.genres?.join("|"),
       without_genres: o.excludeGenres?.join(","),
       "with_runtime.lte": o.maxRuntime ?? undefined,
@@ -371,6 +376,13 @@ export async function discover(o: DiscoverOptions): Promise<Movie[]> {
     },
     3,
   );
+}
+
+/** 查詢 TMDB 關鍵字編號（英文，完全相同才算） */
+export async function findKeyword(name: string): Promise<number | null> {
+  if (isDemoMode()) return null;
+  const res = await tmdb<Paged<{ id: number; name: string }>>("/search/keyword", { query: name }).catch(() => null);
+  return res?.results.find((k) => k.name.toLowerCase() === name.toLowerCase())?.id ?? null;
 }
 
 /** 本週熱門（TMDB 全球趨勢） */

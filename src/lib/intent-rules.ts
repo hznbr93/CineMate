@@ -1,5 +1,6 @@
 import type { SearchIntent } from "./types";
 import { GENRES } from "./genres";
+import { findTopics } from "./topics";
 
 /** 中文關鍵字 → TMDB 類型 id */
 const GENRE_WORDS: [RegExp, number[]][] = [
@@ -110,7 +111,10 @@ export function parseIntentRules(query: string): SearchIntent {
     .map((w) => w.trim())
     .filter((w) => w.length >= 2 && w.length <= 8);
 
+  const topics = topicIntent(q);
+
   const parts: string[] = [];
+  if (topics.label) parts.push(topics.label);
   const LANG_NAMES: Record<string, string> = { ja: "日本", ko: "韓國", th: "泰國", zh: "華語", cn: "粵語", en: "英語", fr: "法國" };
   if (genres.length) parts.push([...new Set(genres)].map((g) => GENRES[g]).join("、"));
   if (excludeGenres.length) parts.push("不要" + [...new Set(excludeGenres)].map((g) => GENRES[g]).join("、"));
@@ -129,6 +133,21 @@ export function parseIntentRules(query: string): SearchIntent {
     maxYear,
     languages,
     keywords,
-    summary: parts.length ? parts.join("，") : `依「${q}」找相近的片`,
+    ...topics.fields,
+    unknown: parts.length === 0,
+    summary: parts.length ? parts.join("，") : q,
+  };
+}
+
+/** 句子裡的題材 → 篩選欄位與中文說明（AI 解析也共用，題材一律以詞表為準） */
+export function topicIntent(q: string): { label: string; fields: Pick<SearchIntent, "topics" | "excludeTopics" | "topicWords"> } {
+  const { include, exclude } = findTopics(q);
+  const names = (list: typeof include) => list.map((x) => x.label).join("、");
+  return {
+    label: [include.length ? `${names(include)}題材` : "", exclude.length ? `不要${names(exclude)}` : ""].filter(Boolean).join("，"),
+    fields: {
+      ...(include.length && { topics: include.flatMap((x) => x.ids), topicWords: include.flatMap((x) => x.words) }),
+      ...(exclude.length && { excludeTopics: exclude.flatMap((x) => x.ids) }),
+    },
   };
 }

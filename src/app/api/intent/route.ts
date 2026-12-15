@@ -3,7 +3,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { GENRES } from "@/lib/genres";
-import { parseIntentRules } from "@/lib/intent-rules";
+import { parseIntentRules, topicIntent } from "@/lib/intent-rules";
+import { findKeyword } from "@/lib/tmdb";
 import { clientIp } from "@/lib/server/auth";
 import { rateLimiter } from "@/lib/server/rate-limit";
 import type { SearchIntent } from "@/lib/types";
@@ -41,6 +42,14 @@ const aiAllowed = rateLimiter(20, 10 * 60 * 1000);
 const cache = new Map<string, SearchIntent>();
 const CACHE_MAX = 500;
 
+/** 關鍵字解析；整句看不懂時，再試試是不是 TMDB 的英文題材標籤（例如直接輸入 cancer） */
+async function byRules(q: string): Promise<SearchIntent> {
+  const intent = parseIntentRules(q);
+  if (!intent.unknown) return intent;
+  const id = await findKeyword(q);
+  return id ? { ...intent, topics: [id], unknown: false, summary: `${q} 題材` } : intent;
+}
+
 /** POST /api/intent  body: { query } → { intent, source: "ai" | "rules" } */
 export async function POST(req: Request) {
   const { query } = (await req.json().catch(() => ({}))) as { query?: string };
@@ -48,12 +57,12 @@ export async function POST(req: Request) {
   if (!q) return NextResponse.json({ error: "query is required" }, { status: 400 });
 
   if (!process.env.ANTHROPIC_API_KEY) {
-    return NextResponse.json({ intent: parseIntentRules(q), source: "rules" });
+    return NextResponse.json({ intent: await byRules(q), source: "rules" });
   }
   const key = `${new Date().getFullYear()}|${q}`;
   const cached = cache.get(key);
   if (cached) return NextResponse.json({ intent: cached, source: "ai" });
-  if (!aiAllowed(await clientIp())) return NextResponse.json({ intent: parseIntentRules(q), source: "rules" });
+  if (!aiAllowed(await clientIp())) return NextResponse.json({ intent: await byRules(q), source: "rules" });
 
   try {
     const client = new Anthropic();
@@ -66,13 +75,14 @@ export async function POST(req: Request) {
     });
 
     const parsed = response.stop_reason === "refusal" ? null : response.parsed_output;
-    if (!parsed) return NextResponse.json({ intent: parseIntentRules(q), source: "rules" });
+    if (!parsed) return NextResponse.json({ intent: await byRules(q), source: "rules" });
 
     const valid = (ids: number[]) => ids.filter((id) => id in GENRES);
     const intent: SearchIntent = {
       ...parsed,
       genres: valid(parsed.genres),
       excludeGenres: valid(parsed.excludeGenres),
+      ...topicIntent(q).fields,
     };
     if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
     cache.set(key, intent);
@@ -84,6 +94,6 @@ export async function POST(req: Request) {
       console.error("[intent]", error);
     }
     // AI 失敗時退回規則式解析，使用者仍拿得到結果
-    return NextResponse.json({ intent: parseIntentRules(q), source: "rules" });
+    return NextResponse.json({ intent: await byRules(q), source: "rules" });
   }
 }

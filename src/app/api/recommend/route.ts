@@ -18,10 +18,12 @@ export async function POST(req: Request) {
 
   // 主題片單有人工精選的片時，只從那些片裡挑（依使用者口味排序），不混入一般熱門片
   const curated = intent?.movies?.length ? intent.movies : null;
+  // 指定題材（例如癌症）時，候選片只從有該題材標籤的片來：一般熱門片清單沒有標籤資料，混進來就不符合題材了
+  const byTopic = !!(intent?.topics?.length || intent?.excludeTopics?.length);
   const [pool, known, extra, onPlatform] = await Promise.all([
-    curated ? Promise.resolve([] as Movie[]) : getPool(),
+    curated || byTopic ? Promise.resolve([] as Movie[]) : getPool(),
     getMovies(tasteIds(profile)),
-    curated ? getMovies(curated) : intent ? discover(intent) : Promise.resolve([] as Movie[]),
+    curated ? getMovies(curated) : intent ? discover({ ...intent, minVotes: byTopic ? 50 : undefined }) : Promise.resolve([] as Movie[]),
     // 直接找「在使用者的平台上看得到」的片，否則熱門片裡剛好在他平台上的很少
     platforms.length && !curated ? discover({ ...(intent ?? {}), providers: platforms, minVotes: intent ? 10 : 100 }) : Promise.resolve([] as Movie[]),
   ]);

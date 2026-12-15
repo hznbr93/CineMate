@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import type { SearchIntent } from "@/lib/types";
 
-const EXAMPLES = ["想看輕鬆的，兩小時內", "下雨天想看溫暖的日本動畫", "燒腦的科幻片", "跟另一半看的浪漫喜劇", "不要恐怖的韓國片", "泰國恐怖片", "90 年代的經典港片"];
+const EXAMPLES = ["想看輕鬆的，兩小時內", "下雨天想看溫暖的日本動畫", "燒腦的科幻片", "跟癌症有關的電影", "跟另一半看的浪漫喜劇", "不要恐怖的韓國片", "泰國恐怖片", "90 年代的經典港片"];
 const RECENT_KEY = "cinemate:recent-searches";
 
 function loadRecent(): string[] {
@@ -17,6 +18,8 @@ function loadRecent(): string[] {
 export function MoodSearch({ active, onIntent }: { active: SearchIntent | null; onIntent: (i: SearchIntent | null) => void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  // 看不懂的句子：不套用條件，直接說明，避免推薦沒變卻寫「符合」
+  const [unknown, setUnknown] = useState<string | null>(null);
   const [recent, setRecent] = useState<string[]>([]);
 
   // localStorage 只能在瀏覽器讀，掛載後再載入
@@ -45,7 +48,8 @@ export function MoodSearch({ active, onIntent }: { active: SearchIntent | null; 
     });
     const data = await res.json();
     setBusy(false);
-    onIntent(data.intent);
+    setUnknown(data.intent.unknown ? q.trim() : null);
+    onIntent(data.intent.unknown ? null : data.intent);
   }
 
   return (
@@ -71,6 +75,16 @@ export function MoodSearch({ active, onIntent }: { active: SearchIntent | null; 
           {busy ? <span className="inline-block animate-pulse">理解中…</span> : "✨ AI 找片"}
         </button>
       </form>
+
+      {unknown && (
+        <p role="status" className="mt-3 text-sm">
+          小影看不懂「{unknown}」，所以推薦沒有改變。試試題材（癌症、喪屍、時空旅行）、類型、國家或年代；要找特定片名，請到找片頁的
+          <Link href="/search" className="text-accent underline underline-offset-2">
+            片名／條件
+          </Link>
+          。
+        </p>
+      )}
 
       {active ? (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">

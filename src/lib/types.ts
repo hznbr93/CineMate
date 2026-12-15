@@ -60,6 +60,14 @@ export interface SearchIntent {
   keywords: string[];
   /** 主題片單的人工精選電影（TMDB 編號）：有的話只從這些片裡挑 */
   movies?: number[];
+  /** 題材（TMDB 關鍵字編號，任一符合）：有的話只推薦有這些標籤的片 */
+  topics?: number[];
+  /** 不要的題材（TMDB 關鍵字編號） */
+  excludeTopics?: number[];
+  /** 題材的中文說法：簡介有提到的片排前面 */
+  topicWords?: string[];
+  /** 句子裡沒有任何看得懂的條件：不改變推薦，直接告訴使用者 */
+  unknown?: boolean;
   summary: string;
 }
 

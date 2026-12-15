@@ -136,7 +136,9 @@ export function recommend({ pool, known, profile, intent = null, count = 5, batc
       const fv = features(m);
       const content = vec.size ? cosine(vec, fv) : 0;
       const kwBoost = intent?.keywords.some((k) => m.keywords?.some((mk) => mk.includes(k)) || m.overview.includes(k)) ? 0.15 : 0;
-      const score = 0.65 * content + 0.3 * quality(m) + 0.05 * freshness(m) + kwBoost;
+      // 題材標籤有時只是順帶提到；片名或簡介真的在講這個題材的片大幅加分，排到前面
+      const topicBoost = intent?.topicWords?.some((w) => m.title.includes(w) || m.overview.includes(w)) ? 0.5 : 0;
+      const score = 0.65 * content + 0.3 * quality(m) + 0.05 * freshness(m) + kwBoost + topicBoost;
       // maxSim：和已選中的片最高的相似度（MMR 用）
       return { m, fv, score, content, maxSim: 0 };
     })
