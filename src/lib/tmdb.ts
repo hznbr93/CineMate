@@ -43,7 +43,7 @@ async function tmdb<T>(path: string, params: Record<string, string | number | un
   if (process.env.TMDB_READ_TOKEN) headers.Authorization = `Bearer ${process.env.TMDB_READ_TOKEN}`;
   else url.searchParams.set("api_key", process.env.TMDB_API_KEY ?? "");
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") url.searchParams.set(k, String(v));
-  const res = await fetch(url, { headers, next: { revalidate } });
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(6000), next: { revalidate } });
   if (!res.ok) throw new Error(`TMDB ${path} ${res.status}`);
   return res.json() as Promise<T>;
 }
@@ -71,7 +71,7 @@ interface TmdbDetail extends Omit<TmdbListItem, "genre_ids"> {
   belongs_to_collection?: { id: number } | null;
   translations?: { translations: { iso_3166_1: string; iso_639_1: string; data: { title?: string; overview?: string } }[] };
   credits?: { cast: { name: string }[]; crew: { name: string; job: string }[] };
-  keywords?: { keywords: { name: string }[] };
+  keywords?: { keywords: { id: number; name: string }[] };
   videos?: { results: { key: string; site: string; type: string; iso_639_1: string }[] };
   "watch/providers"?: { results: Record<string, { flatrate?: TmdbProvider[]; link?: string }> };
   release_dates?: { results: { iso_3166_1: string; release_dates: { release_date: string; type: number }[] }[] };
@@ -132,6 +132,7 @@ function fromDetail(d: TmdbDetail): Movie {
     countries: d.production_countries?.map((c) => c.iso_3166_1) ?? [],
     directors: d.credits?.crew.filter((c) => c.job === "Director").map((c) => c.name) ?? [],
     cast: d.credits?.cast.slice(0, 6).map((c) => c.name) ?? [],
+    keywordIds: d.keywords?.keywords.map((k) => k.id) ?? [],
     keywords: d.keywords?.keywords.slice(0, 12).map((k) => k.name) ?? [],
     providers: (tw?.flatrate ?? []).map((p) => ({ id: p.provider_id, name: PROVIDER_NAME.get(p.provider_id) ?? p.provider_name, logo: img(p.logo_path, "w92") })),
     trailerKey: trailer?.key ?? null,
@@ -306,6 +307,8 @@ export async function findMovieByTitle(title: string, year: number): Promise<Mov
 }
 
 export interface DiscoverOptions {
+  recent?: boolean;
+  allGenres?: boolean;
   genres?: number[];
   excludeGenres?: number[];
   maxRuntime?: number | null;
@@ -363,12 +366,12 @@ export async function discover(o: DiscoverOptions): Promise<Movie[]> {
       "vote_average.gte": o.minRating ?? undefined,
       with_keywords: o.topics?.join("|"),
       without_keywords: o.excludeTopics?.join(","),
-      with_genres: o.genres?.join("|"),
+      with_genres: o.genres?.join(o.allGenres ? "," : "|"),
       without_genres: o.excludeGenres?.join(","),
       "with_runtime.lte": o.maxRuntime ?? undefined,
-      "primary_release_date.gte": o.minYear ? `${o.minYear}-01-01` : undefined,
+      "primary_release_date.gte": o.recent ? new Date(Date.now() - 180 * 86400000).toISOString().slice(0,10) : o.minYear ? `${o.minYear}-01-01` : undefined,
       // 「最新」不包含還沒上映的片
-      "primary_release_date.lte": o.maxYear ? `${o.maxYear}-12-31` : o.sortBy === "new" ? today : undefined,
+      "primary_release_date.lte": o.maxYear ? `${o.maxYear}-12-31` : o.recent || o.sortBy === "new" ? today : undefined,
       with_original_language: o.language ?? (o.languages?.length ? o.languages.join("|") : undefined),
       with_watch_providers: o.providers?.length ? o.providers.join("|") : undefined,
       watch_region: o.providers?.length ? REGION : undefined,
@@ -571,4 +574,40 @@ export async function getProviders(): Promise<Provider[]> {
     name,
     logo: img(byId.get(id)!.logo_path, "w92"),
   }));
+}
+
+export async function searchPerson(query: string) {
+  if (isDemoMode()) return null;
+  type Person = { id: number; name: string; original_name: string };
+  const data = await tmdb<Paged<Person>>("/search/person", { query, language: LANG });
+  const exact = data.results.find(p => [p.name, p.original_name].some(n => n?.toLowerCase() === query.toLowerCase()));
+  return exact ?? data.results[0] ?? null;
+}
+
+export async function filmography(id: number, role: string) {
+  type Credit = TmdbListItem & { adult?: boolean; job?: string; department?: string; order?: number };
+  const data = await tmdb<{ cast: Credit[]; crew: Credit[] }>("/person/" + id + "/movie_credits", { language: LANG });
+  const works = new Map<number, { movie: Movie; roles: Set<string>; priority: number }>();
+  function add(c: Credit, job: string, priority: number) {
+    if (role && role !== job || c.adult) return;
+    const entry = works.get(c.id) ?? { movie: fromList(c), roles: new Set<string>(), priority };
+    entry.roles.add(job);
+    entry.priority = Math.max(entry.priority, priority);
+    works.set(c.id, entry);
+  }
+  for (const c of data.cast) add(c, "演出", 10 - Math.min(9, c.order ?? 9));
+  for (const c of data.crew) {
+    if (c.job === "Director") add(c, "導演", 10);
+    else if (c.department === "Writing") add(c, "編劇", 8);
+    else if (c.job === "Producer") add(c, "製片", 5);
+    else if (c.job) add(c, c.job, 1);
+  }
+  return [...works.values()].sort((a,b) => b.priority - a.priority || b.movie.voteCount - a.movie.voteCount);
+}
+
+export async function relatedMovies(seed: Movie) {
+  if (isDemoMode()) return DEMO_MOVIES.filter(m => m.id !== seed.id && m.genres.some(g => seed.genres.includes(g)));
+  const path = "/movie/" + seed.id;
+  const list = await pages(path + "/recommendations", { language: LANG }, 2);
+  return list.concat(await pages(path + "/similar", { language: LANG }, 1)).filter(m => m.id !== seed.id);
 }

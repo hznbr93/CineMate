@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "test": "node --experimental-strip-types --import ./scripts/search-loader.mjs --test scripts/search.test.mjs",
     "lint": "eslint",
     "docs:sync": "node scripts/sync-docs.mjs",
     "prepare": "git config core.hooksPath .githooks",

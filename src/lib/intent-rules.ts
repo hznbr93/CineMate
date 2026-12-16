@@ -1,22 +1,23 @@
+import { moods } from "./moods";
 import type { SearchIntent } from "./types";
 import { GENRES } from "./genres";
 import { findTopics } from "./topics";
 
 /** 中文關鍵字 → TMDB 類型 id */
 const GENRE_WORDS: [RegExp, number[]][] = [
-  [/輕鬆|好笑|搞笑|喜劇|開心|療癒|放空/, [35]],
-  [/動作|打鬥|爽片|刺激/, [28]],
+  [/輕鬆|好笑|搞笑|喜劇|開心|放空/, [35]],
+  [/動作|打鬥|刺激/, [28]],
   [/冒險/, [12]],
   [/動畫|卡通|動漫/, [16]],
   [/犯罪|黑幫|警匪/, [80]],
   [/紀錄/, [99]],
-  [/劇情|感人|催淚|想哭/, [18]],
+  [/劇情|感人|想哭/, [18]],
   [/家庭|闔家|小孩|親子/, [10751]],
   [/奇幻|魔法/, [14]],
   [/歷史|史詩/, [36]],
   [/恐怖|嚇人|鬼/, [27]],
   [/音樂|歌舞/, [10402]],
-  [/懸疑|推理|燒腦|反轉/, [9648]],
+  [/懸疑|推理/, [9648]],
   [/愛情|浪漫|約會|戀愛/, [10749]],
   [/科幻|太空|未來|外星/, [878]],
   [/驚悚|緊張/, [53]],
@@ -75,30 +76,53 @@ export function parseYears(q: string): { minYear: number | null; maxYear: number
   const after = q.match(/((?:19|20)\d{2})\s*年?\s*(?:以後|之後|以来|以來|後|起)/);
   if (after && okYear(Number(after[1]))) return { minYear: Number(after[1]), maxYear: null };
   const before = q.match(/((?:19|20)\d{2})\s*年?\s*(?:以前|之前|前)/);
-  if (before && okYear(Number(before[1]))) return { minYear: null, maxYear: Number(before[1]) };
+  if (before && okYear(Number(before[1]))) return { minYear: null, maxYear: Number(before[1]) - 1 };
   // 單一年份：2026、2026年
   const single = q.match(/(?<!\d)((?:19|20)\d{2})(?!\d)/);
   if (single && okYear(Number(single[1]))) return { minYear: Number(single[1]), maxYear: Number(single[1]) };
   if (/今年/.test(q)) return { minYear: now, maxYear: now };
   if (/去年/.test(q)) return { minYear: now - 1, maxYear: now - 1 };
   if (/前年/.test(q)) return { minYear: now - 2, maxYear: now - 2 };
-  if (/最新|新片|近期|最近/.test(q)) return { minYear: new Date().getFullYear() - 2, maxYear: null };
   if (/經典|老片/.test(q)) return { minYear: null, maxYear: 2005 };
   return { minYear: null, maxYear: null };
 }
 
-/** 沒有 AI 金鑰時的規則式解析 */
+/** 本地規則優先解析 */
 export function parseIntentRules(query: string): SearchIntent {
-  const q = query.trim();
+  let q = query.trim().replace(/\baction\b/gi, "動作").replace(/\bcomedy\b/gi, "喜劇")
+    .replace(/\bsci[- ]?fi\b/gi, "科幻").replace(/\bhorror\b/gi, "恐怖");
+  const preferred: number[] = [];
+  const descriptions: string[] = [];
+  const hints: string[] = [];
+  const avoid: string[] = [];
+  const excluded: number[] = [];
+  for (const [pattern, label, ids, words] of moods) {
+    const match = pattern.exec(q);
+    if (!match) continue;
+    if (label === "復仇") {
+      if (!/(不要|排除|不看)$/.test(q.slice(0,match.index))) hints.push(...words);
+      continue; // 保留原詞供 findTopics 比對
+    }
+    if (/(不要|別|不想看|不看|排除)(太|很|有)?\s*$/.test(q.slice(0, match.index))) {
+      excluded.push(...ids);
+      avoid.push(...words);
+      descriptions.push("避開" + match[0]);
+    } else {
+      descriptions.push(label);
+      preferred.push(...ids);
+      hints.push(...words);
+    }
+    q = q.replace(match[0], " ");
+  }
   const genres: number[] = [];
-  const excludeGenres: number[] = [];
+  const excludeGenres: number[] = excluded;
 
   for (const [re, ids] of GENRE_WORDS) {
     const m = q.match(re);
     if (!m) continue;
     const idx = q.indexOf(m[0]);
-    const before = q.slice(Math.max(0, idx - 3), idx);
-    if (/不要|不想|別|不看/.test(before)) excludeGenres.push(...ids);
+    const before = q.slice(0, idx);
+    if (/(?:不要|不想看?|別|不看|排除)(?:太|有)?(?:愛情|恐怖|喜劇|動作|科幻|、|和|或|\s)*$/.test(before)) excludeGenres.push(...ids);
     else genres.push(...ids);
   }
 
@@ -113,7 +137,8 @@ export function parseIntentRules(query: string): SearchIntent {
 
   const topics = topicIntent(q);
 
-  const parts: string[] = [];
+  const parts = descriptions;
+  if (/最近|近期|最新|新片/.test(q)) parts.push("近 180 天上映");
   if (topics.label) parts.push(topics.label);
   const LANG_NAMES: Record<string, string> = { ja: "日本", ko: "韓國", th: "泰國", zh: "華語", cn: "粵語", en: "英語", fr: "法國" };
   if (genres.length) parts.push([...new Set(genres)].map((g) => GENRES[g]).join("、"));
@@ -123,7 +148,7 @@ export function parseIntentRules(query: string): SearchIntent {
   if (minYear && minYear === maxYear) parts.push(`${minYear} 年`);
   else if (minYear && maxYear) parts.push(`${minYear}–${maxYear} 年`);
   else if (minYear) parts.push(`${minYear} 年以後`);
-  else if (maxYear) parts.push(`${maxYear} 年以前`);
+  else if (maxYear) parts.push(`${maxYear} 年（含）以前`);
 
   return {
     genres: [...new Set(genres)],
@@ -132,22 +157,25 @@ export function parseIntentRules(query: string): SearchIntent {
     minYear,
     maxYear,
     languages,
-    keywords,
+    keywords: [...hints, ...keywords],
+    allGenres: genres.length > 1 && !/或|任一|都可以/.test(q),
+    hybrid: true, preferred, acclaimed: descriptions.includes("高評分、高口碑優先"), recent: /最近|近期|最新|新片/.test(query),
     ...topics.fields,
+    excludeWords: [...avoid, ...(topics.fields.excludeWords ?? [])],
     unknown: parts.length === 0,
     summary: parts.length ? parts.join("，") : q,
   };
 }
 
-/** 句子裡的題材 → 篩選欄位與中文說明（AI 解析也共用，題材一律以詞表為準） */
-export function topicIntent(q: string): { label: string; fields: Pick<SearchIntent, "topics" | "excludeTopics" | "topicWords"> } {
+/** 句子裡的題材 → 篩選欄位與中文說明 */
+export function topicIntent(q: string): { label: string; fields: Pick<SearchIntent, "topics" | "excludeTopics" | "topicWords" | "excludeWords"> } {
   const { include, exclude } = findTopics(q);
   const names = (list: typeof include) => list.map((x) => x.label).join("、");
   return {
     label: [include.length ? `${names(include)}題材` : "", exclude.length ? `不要${names(exclude)}` : ""].filter(Boolean).join("，"),
     fields: {
       ...(include.length && { topics: include.flatMap((x) => x.ids), topicWords: include.flatMap((x) => x.words) }),
-      ...(exclude.length && { excludeTopics: exclude.flatMap((x) => x.ids) }),
+      ...(exclude.length && { excludeTopics: exclude.flatMap((x) => x.ids), excludeWords: exclude.flatMap((x) => x.words) }),
     },
   };
 }

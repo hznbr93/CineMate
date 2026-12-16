@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { SearchIntent } from "@/lib/types";
 
-const EXAMPLES = ["想看輕鬆的，兩小時內", "下雨天想看溫暖的日本動畫", "燒腦的科幻片", "跟癌症有關的電影", "跟另一半看的浪漫喜劇", "不要恐怖的韓國片", "泰國恐怖片", "90 年代的經典港片"];
+const EXAMPLES = ["爽的", "星爺演的喜劇", "像全面啟動但不要太燒腦", "想看輕鬆的，兩小時內", "下雨天想看溫暖的日本動畫", "燒腦的科幻片", "跟癌症有關的電影", "跟另一半看的浪漫喜劇", "不要恐怖的韓國片", "泰國恐怖片", "90 年代的經典港片"];
 const RECENT_KEY = "cinemate:recent-searches";
 
 function loadRecent(): string[] {
@@ -17,6 +17,7 @@ function loadRecent(): string[] {
 /** AI 情境搜尋：用一句話描述想看的片 */
 export function MoodSearch({ active, onIntent }: { active: SearchIntent | null; onIntent: (i: SearchIntent | null) => void }) {
   const [text, setText] = useState("");
+  const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   // 看不懂的句子：不套用條件，直接說明，避免推薦沒變卻寫「符合」
   const [unknown, setUnknown] = useState<string | null>(null);
@@ -38,18 +39,27 @@ export function MoodSearch({ active, onIntent }: { active: SearchIntent | null; 
   }
 
   async function submit(q: string) {
-    if (!q.trim()) return;
+    if (busy || !q.trim()) return;
     remember(q.trim());
     setBusy(true);
-    const res = await fetch("/api/intent", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ query: q }),
-    });
-    const data = await res.json();
-    setBusy(false);
-    setUnknown(data.intent.unknown ? q.trim() : null);
-    onIntent(data.intent.unknown ? null : data.intent);
+    setError(false);
+    setUnknown(null);
+    try {
+      const res = await fetch("/api/intent", {
+        method: "POST",
+        signal: AbortSignal.timeout(30000),
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ query: q }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error();
+      setUnknown(data.intent.unknown ? q.trim() : null);
+      if (!data.intent.unknown) onIntent(data.intent);
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -68,7 +78,7 @@ export function MoodSearch({ active, onIntent }: { active: SearchIntent | null; 
           id="mood"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="說說想看什麼，例如：輕鬆的、兩小時內"
+          placeholder="輸入片名、人物或心情，例如：爽的"
           className="min-w-0 flex-1 rounded-full border border-line bg-bg/70 px-4 py-2.5 text-sm outline-none transition focus:border-accent focus:shadow-[0_0_0_4px_rgb(var(--glow)/0.18)]"
         />
         <button disabled={busy} className="btn-glow shrink-0 rounded-full px-5 text-sm">
@@ -76,9 +86,10 @@ export function MoodSearch({ active, onIntent }: { active: SearchIntent | null; 
         </button>
       </form>
 
+      {error && <p role="alert" className="mt-3 text-sm">暫時無法搜尋，請稍後再試。</p>}
       {unknown && (
         <p role="status" className="mt-3 text-sm">
-          小影看不懂「{unknown}」，所以推薦沒有改變。試試題材（癌症、喪屍、時空旅行）、類型、國家或年代；要找特定片名，請到找片頁的
+          小影看不懂「{unknown}」，所以推薦沒有改變。試試題材（癌症、喪屍、時空旅行）、類型、國家或年代；也可以輸入《片名》、星爺或爽片，或到找片頁的
           <Link href="/search" className="text-accent underline underline-offset-2">
             片名／條件
           </Link>
@@ -88,7 +99,7 @@ export function MoodSearch({ active, onIntent }: { active: SearchIntent | null; 
 
       {active ? (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-muted">目前條件：</span>
+          <span className="text-muted">系統理解：</span>
           <span className="bounce-in rounded-full bg-accent/15 px-3 py-1 text-accent ring-1 ring-accent/40">{active.summary}</span>
           <button
             onClick={() => {

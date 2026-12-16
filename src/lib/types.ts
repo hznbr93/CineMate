@@ -22,6 +22,7 @@ export interface Movie {
   countries?: string[];
   directors?: string[];
   cast?: string[];
+  keywordIds?: number[];
   keywords?: string[];
   providers?: Provider[];
   trailerKey?: string | null;
@@ -51,6 +52,14 @@ export interface Recommendation {
 
 /** 情境搜尋解析出的條件 */
 export interface SearchIntent {
+  direct?: "person" | "title" | "similar";
+  evidence?: Record<number, string>;
+  preferred?: number[];
+  acclaimed?: boolean;
+  recent?: boolean;
+  hybrid?: boolean;
+  allGenres?: boolean;
+  excludeWords?: string[];
   genres: number[];
   excludeGenres: number[];
   maxRuntime: number | null;
