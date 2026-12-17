@@ -44,6 +44,7 @@ function Account() {
     ["評分", Object.keys(state.ratings).length],
     ["想看", state.watchlist.length],
   ] as const;
+  if (user.mustChange) return <section className="mx-auto max-w-md"><h1 className="text-xl font-bold">請先更換臨時密碼</h1><ChangePassword onDone={() => window.location.reload()} /><button onClick={signOut}>登出</button></section>;
   const since = new Date(user.createdAt).toLocaleDateString("zh-TW", { year: "numeric", month: "long", day: "numeric" });
 
   return (
@@ -93,12 +94,13 @@ function Account() {
       <p className="text-center text-xs text-muted">登出後這台裝置上的個人資料會清除，帳號資料仍保留，下次登入就會回來。</p>
 
       <div className="glass divide-y divide-line rounded-[var(--radius)]">
+        {user.role === "admin" && <Link className="block p-4 font-bold text-accent" href="/admin">管理員後台 →</Link>}
         <Expandable title="🔑 修改密碼" open={panel === "password"} onToggle={() => setPanel(panel === "password" ? null : "password")}>
           <ChangePassword onDone={() => setPanel(null)} />
         </Expandable>
-        <Expandable title="🗑️ 刪除帳號" open={panel === "delete"} onToggle={() => setPanel(panel === "delete" ? null : "delete")} danger>
+        {user.role !== "admin" && <Expandable title="🗑️ 刪除帳號" open={panel === "delete"} onToggle={() => setPanel(panel === "delete" ? null : "delete")} danger>
           <DeleteAccount />
-        </Expandable>
+        </Expandable>}
       </div>
     </div>
   );
@@ -200,10 +202,10 @@ function AuthForm() {
     if (mode === "forgot") return;
     setBusy(true);
     setError(null);
-    const err = await signIn(mode, email, password);
+    const result = await signIn(mode, email, password);
     setBusy(false);
-    if (err) return setError(err);
-    router.push("/");
+    if (typeof result === "string") return setError(result);
+    if (!result.mustChange) router.push("/");
   }
 
   const tab = (on: boolean) => `flex-1 rounded-full py-1.5 text-sm ${on ? "btn-glow" : "text-muted hover:text-fg"}`;

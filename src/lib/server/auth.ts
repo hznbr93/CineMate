@@ -11,6 +11,8 @@ const SESSION_DAYS = 30;
 export const MIN_PASSWORD = 8;
 
 export interface AuthUser {
+  role: "admin" | "user";
+  mustChange: boolean;
   id: string;
   email: string;
   createdAt: string;
@@ -71,13 +73,15 @@ export function clearFails(key: string) {
 /* ---------------- 使用者 ---------------- */
 
 interface UserRow {
+  role: AuthUser["role"];
+  must_change: number;
   id: string;
   email: string;
   password_hash: string;
   created_at: string;
 }
 
-const toUser = (r: UserRow): AuthUser => ({ id: r.id, email: r.email, createdAt: r.created_at });
+const toUser = (r: UserRow): AuthUser => ({ role: r.role, mustChange: !!r.must_change, id: r.id, email: r.email, createdAt: r.created_at });
 
 export function findUserByEmail(email: string): UserRow | undefined {
   return getDb().prepare("SELECT * FROM users WHERE email = ?").get(email) as UserRow | undefined;
@@ -88,17 +92,17 @@ export function findUserById(id: string): UserRow | undefined {
 }
 
 export async function createUser(email: string, password: string): Promise<AuthUser> {
-  const row: UserRow = { id: randomUUID(), email, password_hash: await hashPassword(password), created_at: new Date().toISOString() };
+  const row: UserRow = { role: 'user', must_change: 0, id: randomUUID(), email, password_hash: await hashPassword(password), created_at: new Date().toISOString() };
   getDb().prepare("INSERT INTO users (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)").run(row.id, row.email, row.password_hash, row.created_at);
   return toUser(row);
 }
 
-export async function setPassword(userId: string, password: string) {
-  getDb().prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(await hashPassword(password), userId);
+export async function setPassword(userId: string, password: string, previous: string) {
+  return getDb().prepare("UPDATE users SET password_hash = ?, must_change=0 WHERE id = ? AND password_hash=?").run(await hashPassword(password), userId, previous).changes;
 }
 
 export function deleteUser(userId: string) {
-  getDb().prepare("DELETE FROM users WHERE id = ?").run(userId);
+  return getDb().prepare("DELETE FROM users WHERE id = ? AND role='user' AND must_change=0").run(userId).changes;
 }
 
 export { toUser };
@@ -152,7 +156,7 @@ export function endOtherSessions(userId: string, keepToken: string | undefined) 
 }
 
 /** 目前登入的使用者；沒登入或過期回傳 null */
-export async function currentUser(): Promise<AuthUser | null> {
+export async function currentUser(allowTemporary = false): Promise<AuthUser | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const row = getDb()
@@ -160,7 +164,7 @@ export async function currentUser(): Promise<AuthUser | null> {
       "SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?",
     )
     .get(sha256(token), new Date().toISOString()) as UserRow | undefined;
-  return row ? toUser(row) : null;
+  return row && (allowTemporary || !row.must_change) ? toUser(row) : null;
 }
 
 export async function currentToken(): Promise<string | undefined> {

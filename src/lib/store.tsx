@@ -35,8 +35,8 @@ interface Store {
   /** 這個環境有沒有開啟帳號功能（本機 SQLite；部署到 Vercel 時為 false） */
   cloud: boolean;
   sync: SyncStatus;
-  /** 登入或註冊；成功回傳 null，失敗回傳錯誤訊息 */
-  signIn: (mode: "signin" | "signup", email: string, password: string) => Promise<string | null>;
+  /** 登入或註冊，回傳使用者或錯誤訊息 */
+  signIn: (mode: "signin" | "signup", email: string, password: string) => Promise<string | AuthUser>;
   signOut: () => Promise<void>;
   /** 刪除帳號；成功回傳 null */
   deleteAccount: (password: string) => Promise<string | null>;
@@ -124,7 +124,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     latest.current = next;
     setState(next);
   }, []);
-  const userId = user?.id ?? null;
+  const userId = user?.mustChange ? undefined : user?.id ?? null;
 
   // 讀取本機資料（localStorage 只能在瀏覽器讀，需在掛載後同步一次，避免 SSR hydration 不一致）
   useEffect(() => {
@@ -214,7 +214,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const r = mode === "signin" ? await accountApi.signIn(email, password) : await accountApi.signUp(email, password);
     if (!r.ok) return r.error;
     setUser(r.data.user);
-    return null;
+    return r.data.user;
   }, []);
 
   /** 清掉這台裝置上的個人資料（保留外觀主題） */

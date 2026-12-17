@@ -6,7 +6,7 @@ import { disabled, fail, readJson } from "@/lib/server/http";
 export async function POST(req: Request) {
   const off = disabled();
   if (off) return off;
-  const user = await currentUser();
+  const user = await currentUser(true);
   if (!user) return fail(401, "請先登入。");
   const body = await readJson<{ current: string; next: string }>(req);
   const row = findUserById(user.id);
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   const bad = checkPassword(body.next);
   if (bad) return fail(400, bad);
   if (body.next === body.current) return fail(400, "新密碼不能和舊密碼相同。");
-  await setPassword(user.id, body.next as string);
+  if (!await setPassword(user.id, body.next as string, row.password_hash)) return fail(409, "請重新登入。");
   endOtherSessions(user.id, await currentToken());
   return NextResponse.json({ ok: true });
 }

@@ -156,6 +156,7 @@ export interface BoxOfficeBoard {
 
 /** scripts/import-boxoffice.py 從官方匯出檔產生的一期票房 */
 export interface ImportedPeriod {
+  importedAt?: string;
   kind: "week" | "month";
   from: string;
   to: string;

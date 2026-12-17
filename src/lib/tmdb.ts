@@ -461,7 +461,7 @@ async function allTwProviderIds(): Promise<number[]> {
  */
 export async function getOverseas(exclude: Set<number> = new Set()): Promise<{ movies: Movie[]; demo: boolean }> {
   if (isDemoMode()) {
-    const movies = DEMO_OVERSEAS.map((o) => {
+    const movies = DEMO_OVERSEAS.filter(o => !exclude.has(o.id)).map((o) => {
       const m = DEMO_MOVIES.find((x) => x.id === o.id)!;
       return { ...m, foreignRelease: { country: o.country, date: o.date } };
     }).sort((a, b) => b.foreignRelease.date.localeCompare(a.foreignRelease.date));

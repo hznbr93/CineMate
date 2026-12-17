@@ -1,0 +1,117 @@
+.cm-admin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 768px) {
+  .cm-admin {
+    grid-template-columns: 11rem minmax(0, 1fr);
+  }
+}
+.cm-admin :is(aside, details, .panel, dialog) {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+.cm-admin aside,
+.cm-admin details {
+  padding: 1rem;
+  align-self: start;
+}
+.cm-admin nav {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 1rem;
+}
+.cm-admin nav a {
+  padding: 0.65rem;
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+.cm-admin a,
+.cm-admin summary,
+.cm-admin button {
+  color: var(--accent);
+  cursor: pointer;
+}
+.cm-admin nav a:hover,
+.cm-admin nav [aria-current] {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+.cm-admin header,
+.cm-admin .panel,
+.cm-admin form {
+  margin-block: 1rem;
+}
+.cm-admin h2 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin-top: 1.6rem;
+}
+.cm-admin :is(input, textarea, select, button) {
+  padding: 0.55rem 0.72rem;
+  background: var(--surface-2);
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  font-size: 0.875rem;
+  max-width: 100%;
+}
+.cm-admin button:hover {
+  border-color: currentColor;
+}
+.cm-admin .danger {
+  color: var(--accent-2);
+}
+.cm-admin table {
+  width: 100%;
+  text-align: left;
+  font-size: 0.875rem;
+}
+.cm-admin :is(th, td) {
+  padding: 0.85rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.cm-admin td:has(div),
+.cm-admin td:last-child {
+  white-space: normal;
+  min-width: 8rem;
+}
+.cm-admin td:has(.flex) {
+  min-width: 15rem;
+}
+.cm-admin th,
+.cm-admin small {
+  color: var(--muted);
+}
+.cm-admin small {
+  display: block;
+  margin-top: 0.3rem;
+  white-space: normal;
+}
+.cm-admin th,
+.cm-admin tr:hover {
+  background: var(--surface-2);
+}
+.cm-admin dialog {
+  margin: auto;
+  width: min(92vw, 26rem);
+  padding: 0 1.4rem 1rem;
+  white-space: normal;
+}
+.cm-admin dialog::backdrop {
+  background: #000a;
+  backdrop-filter: blur(5px);
+}
+.cm-admin dialog :is(input, textarea) {
+  display: block;
+  width: 100%;
+  margin-top: 0.6rem;
+}
+.cm-admin p.panel {
+  padding: 2rem;
+  text-align: center;
+}

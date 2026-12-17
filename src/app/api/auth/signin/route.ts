@@ -1,3 +1,4 @@
+import { getDb } from "@/lib/server/db";
 import { NextResponse } from "next/server";
 import { clearFails, findUserByEmail, hashPassword, isLocked, normalizeEmail, recordFail, startSession, toUser, verifyPassword } from "@/lib/server/auth";
 import { disabled, fail, readJson } from "@/lib/server/http";
@@ -19,6 +20,7 @@ export async function POST(req: Request) {
     recordFail(email);
     return fail(401, "Email 或密碼錯誤。");
   }
+  if (!getDb().prepare("UPDATE users SET last_login=? WHERE id=? AND password_hash=?").run(new Date().toISOString(),row.id,row.password_hash).changes) return fail(401,"請重新登入。");
   clearFails(email);
   await startSession(row.id);
   return NextResponse.json({ user: toUser(row) });

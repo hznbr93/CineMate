@@ -175,7 +175,8 @@ def main(paths):
                 }
         items = sorted(merged.values(), key=lambda x: -x["amount"])
         out = os.path.join(OUT_DIR, f"{meta['kind']}-{meta['from']}.json")
-        json.dump({**meta, "rows": items}, open(out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        from datetime import datetime, timezone
+        json.dump({**meta, "importedAt": datetime.now(timezone.utc).isoformat(), "rows": items}, open(out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         print(f"{meta['kind']} {meta['from']}～{meta['to']}：{len(items)} 部 → {os.path.relpath(out)}")
         for x in items[:10]:
             print(f"  {x['amount']:>12,}  {x['name']}")

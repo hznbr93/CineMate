@@ -3,6 +3,8 @@ import type { UserState } from "./types";
 
 /** 前端呼叫帳號 API 的小工具（資料存在本機 SQLite，見 src/lib/server） */
 export interface AuthUser {
+  role: "admin" | "user";
+  mustChange: boolean;
   id: string;
   email: string;
   createdAt: string;

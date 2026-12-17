@@ -40,7 +40,7 @@ let cache: { at: number; snap: Snapshot } | null = null;
 
 async function fetchOfficial(): Promise<Snapshot> {
   if (cache && Date.now() - cache.at < 2 * 60 * 60 * 1000) return cache.snap;
-  const res = await fetch(SOURCE, { cache: "no-store", headers: { accept: "application/json" } });
+  const res = await fetch(SOURCE, { signal: AbortSignal.timeout(60000), cache: "no-store", headers: { accept: "application/json" } });
   if (!res.ok) throw new Error(`票房資料 ${res.status}`);
   const raw = (await res.json()) as Raw;
   const end = raw.End.slice(0, 10);
@@ -68,6 +68,7 @@ async function fetchOfficial(): Promise<Snapshot> {
   }
   const rows = [...merged.values()];
   const allTime = [...raw.List].sort((a, b) => b.TotalAmounts - a.TotalAmounts).slice(0, ALL_TIME_TOP).map(toRow);
+  if (!rows.length) throw new Error("票房來源無有效資料");
   const snap = { end, rows, allTime };
   cache = { at: Date.now(), snap };
   return snap;
@@ -75,9 +76,12 @@ async function fetchOfficial(): Promise<Snapshot> {
 
 /** 抓官方資料；如果是新的一週，存成快照。伺服器啟動時與每 2 小時自動執行。 */
 export async function syncBoxOffice(): Promise<Snapshot> {
-  const snap = await fetchOfficial();
-  if (dbEnabled()) {
-    const db = getDb();
+  if (!dbEnabled()) return fetchOfficial();
+  const db = getDb();
+  if (cache && Date.now()-cache.at < 7200000 && db.prepare("SELECT 1 FROM boxoffice WHERE end_date=?").get(cache.snap.end)) return cache.snap;
+  const attempt = db.prepare("INSERT INTO box_sync(started,status) VALUES(?,'更新中')").run(new Date().toISOString()).lastInsertRowid;
+  try {
+    const snap = await fetchOfficial();
     const has = db.prepare("SELECT 1 FROM boxoffice WHERE end_date = ? LIMIT 1").get(snap.end);
     if (!has) {
       const ins = db.prepare(
@@ -86,14 +90,22 @@ export async function syncBoxOffice(): Promise<Snapshot> {
       db.exec("BEGIN");
       try {
         for (const r of snap.rows) ins.run(snap.end, r.name, r.release_date, r.country, r.total_amounts, r.total_tickets, r.theater_count);
+        db.prepare("UPDATE box_sync SET finished=?,status='正常',week=? WHERE id=?").run(new Date().toISOString(),snap.end,attempt);
         db.exec("COMMIT");
       } catch (e) {
         db.exec("ROLLBACK");
         throw e;
       }
+    } else {
+      db.prepare("UPDATE box_sync SET finished=?,status='等待來源更新',week=? WHERE id=?").run(new Date().toISOString(),snap.end,attempt);
     }
+    return snap;
+  } catch (e) {
+    const reason = e instanceof Error && /^票房(資料 \d+|來源無有效資料)$/.test(e.message) ? e.message :
+      e instanceof Error && e.name==="TimeoutError" ? "連線逾時" : "來源連線、解析或儲存失敗";
+    db.prepare("UPDATE box_sync SET finished=?,status='更新失敗',error=? WHERE id=?").run(new Date().toISOString(),reason,attempt);
+    throw e;
   }
-  return snap;
 }
 
 function snapshotAt(end: string): Map<string, Row> | null {

@@ -25,8 +25,9 @@ export function getDb(): DB {
   const { DatabaseSync } = process.getBuiltinModule("node:sqlite") as typeof import("node:sqlite");
   const file = process.env.CINEMATE_DB_FILE ?? path.join(process.cwd(), "data", "cinemate.db");
   mkdirSync(path.dirname(file), { recursive: true });
-  db = new DatabaseSync(file);
-  db.exec(`
+  const connection = new DatabaseSync(file);
+  connection.exec(`
+    PRAGMA busy_timeout = 5000;
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
 
@@ -71,5 +72,58 @@ export function getDb(): DB {
       updated_at TEXT NOT NULL
     );
   `);
-  return db;
+  try {
+    migrate(connection);
+    db = connection;
+    return db;
+  } catch (error) {
+    connection.close();
+    throw error;
+  }
+}
+
+function migrate(db: DB) {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const fields = db.prepare("PRAGMA table_info(users)").all();
+    for (const [name, type] of Object.entries({
+      role: "TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user','admin'))",
+      must_change: "INTEGER NOT NULL DEFAULT 0",
+      last_login: "TEXT",
+    })) {
+      if (!fields.some(f => f.name === name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
+    }
+    db.exec(`
+      CREATE INDEX IF NOT EXISTS users_created ON users(created_at);
+      CREATE TABLE IF NOT EXISTS migrations(name TEXT PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS radar_reports(
+        id INTEGER PRIMARY KEY, movie_id INTEGER NOT NULL,
+        user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT, legacy INTEGER DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','revoked')),
+        revoked_at TEXT, revoked_by TEXT, reason TEXT
+      );
+      CREATE INDEX IF NOT EXISTS report_movie ON radar_reports(movie_id,status);
+      CREATE INDEX IF NOT EXISTS report_user ON radar_reports(user_id);
+      CREATE INDEX IF NOT EXISTS report_date ON radar_reports(created_at);
+      CREATE TABLE IF NOT EXISTS report_titles(movie_id INTEGER PRIMARY KEY,title TEXT,original TEXT,checked INTEGER);
+      CREATE TABLE IF NOT EXISTS admin_log(
+        id INTEGER PRIMARY KEY,actor TEXT,action TEXT,target TEXT,at TEXT,result TEXT,note TEXT
+      );
+      CREATE TABLE IF NOT EXISTS box_sync(
+        id INTEGER PRIMARY KEY,started TEXT,finished TEXT,status TEXT,week TEXT,error TEXT
+      );
+    `);
+    if (db.prepare("INSERT OR IGNORE INTO migrations VALUES ('radar-v1')").run().changes) {
+      // Aggregate timestamps cannot establish individual submission times.
+      db.exec(`WITH RECURSIVE old(movie,n) AS (
+        SELECT movie_id,reports FROM overseas_reports WHERE reports>0
+        UNION ALL SELECT movie,n-1 FROM old WHERE n>1
+      ) INSERT INTO radar_reports(movie_id,legacy) SELECT movie,1 FROM old`);
+    }
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
 }
