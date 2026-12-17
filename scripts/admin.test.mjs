@@ -15,6 +15,9 @@ CREATE TABLE overseas_reports(movie_id INTEGER PRIMARY KEY,reports INTEGER,updat
 INSERT INTO overseas_reports VALUES(99999999,2,'2020-01-01');`);
 const env = {
   ...process.env,
+  ADMIN_USERNAME: "",
+  ADMIN_EMAIL: "",
+  ADMIN_PASSWORD: "",
   CINEMATE_DB_FILE: path,
   CINEMATE_DB: "on",
   TMDB_API_KEY: "",

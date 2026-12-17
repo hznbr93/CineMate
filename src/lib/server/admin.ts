@@ -25,6 +25,7 @@ export type Filters = {
 type Member = {
   id: string;
   email: string;
+  username: string | null;
   role: string;
   created_at: string;
   last_login: string | null;
@@ -40,12 +41,12 @@ export function members(f: Filters, latest = false) {
   const direction = f.old && !latest ? "ASC" : "DESC";
   return getDb()
     .prepare(
-      `SELECT u.id,u.email,u.role,u.created_at,u.last_login,
+      `SELECT u.id,u.email,u.username,u.role,u.created_at,u.last_login,
  (SELECT count(*) FROM ${ratings}) ratings,
  (SELECT count(DISTINCT w.value) FROM ${wants}) wants,
  (SELECT count(*) FROM radar_reports WHERE user_id=u.id) reports
  FROM users u LEFT JOIN profiles p ON p.user_id=u.id
- WHERE instr(lower(u.email),lower(?)) AND (?='' OR u.role=?) AND (?='' OR u.id=?)
+ WHERE instr(lower(concat_ws(' ',u.email,u.username)),lower(?)) AND (?='' OR u.role=?) AND (?='' OR u.id=?)
  ORDER BY u.created_at ${direction},u.id LIMIT ? OFFSET ?`,
     )
     .all(

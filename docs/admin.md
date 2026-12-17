@@ -1,6 +1,12 @@
 # CineMate 管理員後台
 
-## 部署和首次授權
+## 啟動時自動建立管理員
+
+在 Render 的 Environment 設定 ADMIN_USERNAME（顯示名稱，1 至 64 字元）、ADMIN_EMAIL（登入信箱）、ADMIN_PASSWORD（密碼，8 至 200 字元，建議使用密碼管理器產生長隨機密碼）。請勿將實際值寫進版本庫。三項皆有效且 SQLite 啟用時，Node 伺服器啟動才會建立新帳號。管理員用原本 /login 的 Email 和密碼登入，點頭像進入管理員後台。
+
+以正規化後的 Email 辨識帳號。已存在的管理員不會被更新。一般帳號占用信箱或其他帳號占用已儲存的名稱時，只記錄衝突。需更改既有密碼時請使用帳號頁。若資料庫遺失，保留這三項設定可在新資料庫重新建立管理員，密碼會採用當時環境變數值。這無法復原原有資料，仍需做好持久化與備份。
+
+## 部署和手動授權（已自動建立者略過第 4 步）
 
 1. 確認服務使用支援 node:sqlite 的 Node 版本，本機驗證版本為 26.14.0。先用 SQLite 一致性備份保存現有資料，確認備份可讀。WAL 模式下不能只複製正在寫入的主檔。
 2. 專案沒有 Render 部署描述檔，無法藉 Git 判定線上是否已有磁碟。[Render 持久磁碟文件](https://render.com/docs/disks)說明服務預設檔案系統是暫時的。**若尚未持久化，務必在重啟或重新部署之前先匯出資料。** 使用單一服務實例，把持久磁碟掛載於例如 /var/data，設定 `CINEMATE_DB_FILE=/var/data/cinemate.db`，確認已有的資料庫安全移到該位置再切換。空路徑會建立空資料庫。已有持久磁碟請沿用原路徑。不要設定 CINEMATE_DB=off 或 VERCEL。沒有新增必要環境變數，不需要管理員密碼變數。保留既有電影及 AI 金鑰。
@@ -16,7 +22,7 @@ node scripts/promote.mjs "使用者ID" "Email"
 ## 功能和資料
 
 - /admin 顯示即時 SQLite 統計、最近註冊及想看排行。以 profiles.state 的 ratings 及 watchlist 計算，排除未同步的本機資料。同一帳號收藏同一電影只計一次。只快取公開電影資料。
-- /admin/users 以 Email 的 @ 前段顯示名稱，原系統沒有獨立使用者名稱。users 增加 role、last_login、must_change。既有帳號預設 user，最近登入從此次更新起記錄。管理員不能由網站刪除。一般帳號刪除會連帶清除 sessions 和 profiles，回報匿名保留。臨時密碼沿用 scrypt，更換前無法讀寫雲端片單。
+- /admin/users 以 Email 的 @ 前段顯示名稱，有 users.username 時優先顯示該名稱。users 增加 role、last_login、must_change。既有帳號預設 user，最近登入從此次更新起記錄。管理員不能由網站刪除。一般帳號刪除會連帶清除 sessions 和 profiles，回報匿名保留。臨時密碼沿用 scrypt，更換前無法讀寫雲端片單。
 - /admin/reports 逐筆管理 radar_reports。舊表只有電影、次數和末次更新，故按次數匯入，不推定個別時間或身分。訪客仍可回報。撤銷直接改變下一次海外雷達的排除集合，不改官方來源、評分或收藏。report_titles 為片名搜尋索引，每批最多更新十部。TMDB 不可用時可按 ID 查找。
 - /admin/data-status 合併 SQLite 快照及匯入週報，以結束日去重，同週採用匯入週報。快照開始日依既有七日週期算出。box_sync 記錄實際抓取、結果、失敗摘要，命中記憶體快取不新增嘗試。匯入工具新增 importedAt。來源缺少官方發布日，歷史匯入時間也不回填。空白資訊顯示「尚無紀錄」。
 - /admin/audit-logs 顯示 admin_log。新增唯一寫入端點 POST /api/admin，使用 JSON action 欄位 reset、delete、revoke、batch。依序以使用者 ID、使用者 ID、回報 ID、電影 ID 為目標。讀取在受保護的伺服器頁面內完成。原因會保存，禁止填入密碼、金鑰或個資。

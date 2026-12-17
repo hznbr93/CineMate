@@ -90,10 +90,12 @@ function migrate(db: DB) {
       role: "TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user','admin'))",
       must_change: "INTEGER NOT NULL DEFAULT 0",
       last_login: "TEXT",
+      username: "TEXT",
     })) {
       if (!fields.some(f => f.name === name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${type}`);
     }
     db.exec(`
+      CREATE UNIQUE INDEX IF NOT EXISTS users_username ON users(username COLLATE NOCASE) WHERE username IS NOT NULL;
       CREATE INDEX IF NOT EXISTS users_created ON users(created_at);
       CREATE TABLE IF NOT EXISTS migrations(name TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS radar_reports(

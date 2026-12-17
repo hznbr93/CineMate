@@ -301,7 +301,7 @@ async function Content({ section, f }: { section: string; f: Filters }) {
             return [
               <div key={r.id}>
                 <Link href={"/admin/users?id=" + r.id}>
-                  {r.email.split("@")[0]} · 詳情
+                  {r.username ?? r.email.split("@")[0]} · 詳情
                 </Link>
                 <small>{r.email}</small>
                 <small>{r.id}</small>
@@ -335,6 +335,7 @@ async function Content({ section, f }: { section: string; f: Filters }) {
               heads="項目 內容"
               rows={[
                 ["ID", rows[0].id],
+                ["使用者名稱", rows[0].username ?? rows[0].email.split("@")[0]],
                 ["Email", rows[0].email],
                 ["註冊", time(rows[0].created_at)],
                 ["最近登入", time(rows[0].last_login)],

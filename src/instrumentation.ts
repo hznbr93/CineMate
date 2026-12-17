@@ -1,6 +1,12 @@
-/** 伺服器啟動時執行一次：開始定期抓票房資料，讓每週快照不會漏掉 */
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 export async function register() {
-  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  if (
+    process.env.NEXT_RUNTIME !== "nodejs" ||
+    process.env.NEXT_PHASE === PHASE_PRODUCTION_BUILD
+  )
+    return;
+  const { initializeAdmin } = await import("./lib/server/initialize-admin");
+  await initializeAdmin();
   const { startBoxOfficeSync } = await import("./lib/server/boxoffice-sync");
   startBoxOfficeSync();
 }
